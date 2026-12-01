@@ -57,7 +57,8 @@ function webglRenderer(gl,world,imgs){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
     return {buf,texture,count:data.length/8};
   });
-  return (c,camera)=>{
+  const moving=gl.createBuffer(), whiteTexture=batches[[...groups.keys()].indexOf('plain')].texture;
+  return (c,camera,people)=>{
     gl.viewport(0,0,c.width,c.height);gl.clearColor(.83,.88,.91,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyP);gl.vertexAttribPointer(skyP,2,gl.FLOAT,false,0,0);gl.uniform1f(horizon,-Math.tan(camera.pitch)*FOCAL);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyP);
     const b=basis(camera);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(surface);
@@ -67,7 +68,17 @@ function webglRenderer(gl,world,imgs){
     for(const b of batches){
       gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(attrs[1],2,gl.FLOAT,false,32,12);gl.vertexAttribPointer(attrs[2],3,gl.FLOAT,false,32,20);
       gl.bindTexture(gl.TEXTURE_2D,b.texture);gl.drawArrays(gl.TRIANGLES,0,b.count);
-    }attrs.forEach(a=>gl.disableVertexAttribArray(a));
+    }
+    if(people.length){
+      const vertices=new Float32Array(people.length*6*8);let cursor=0;
+      for(const f of people)for(const i of [0,1,2,0,2,3]){
+        vertices.set(f.pts[i],cursor);vertices.set(f.tint,cursor+5);cursor+=8;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,moving);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(attrs[1],2,gl.FLOAT,false,32,12);gl.vertexAttribPointer(attrs[2],3,gl.FLOAT,false,32,20);
+      gl.bindTexture(gl.TEXTURE_2D,whiteTexture);gl.drawArrays(gl.TRIANGLES,0,people.length*6);
+    }
+    attrs.forEach(a=>gl.disableVertexAttribArray(a));
   };
 }
 export async function makeRenderer(canvas,world){
@@ -77,10 +88,17 @@ export async function makeRenderer(canvas,world){
     if(gl){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;}
     const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('canvas-unavailable');draw=softwareRenderer(ctx,world,imgs);
   }
-  return {canvas,draw(camera){
-    const box=canvas.getBoundingClientRect();const factor=gl?Math.min(window.devicePixelRatio||1,1.65):Math.min(1.25,940/Math.max(box.width,box.height),window.devicePixelRatio||1);
+  const hardware=Boolean(gl&&canvas.getContext('webgl'));
+  let movingWidth=565;
+  return {canvas,hardware,draw(camera,people=[],moving=false){
+    const box=canvas.getBoundingClientRect();const factor=hardware?Math.min(window.devicePixelRatio||1,1.65):Math.min(1.25,(moving?movingWidth:820)/Math.max(box.width,box.height),window.devicePixelRatio||1);
     const w=Math.max(1,Math.round(box.width*factor)),h=Math.max(1,Math.round(box.height*factor));
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}draw(canvas,camera);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    const t=performance.now();draw(canvas,camera,people);
+    if(!hardware&&moving){const elapsed=performance.now()-t;
+      if(elapsed>70&&movingWidth>410)movingWidth-=25;
+      else if(elapsed<25&&movingWidth<575)movingWidth+=10;
+    }
   }};
 }
 

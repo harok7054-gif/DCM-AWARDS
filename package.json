@@ -1,0 +1,15 @@
+{
+  "name": "dcm-winter-gallery",
+  "private": true,
+  "type": "module",
+  "version": "2.0.0",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "dev": "node server/local.mjs",
+    "start": "node server/local.mjs",
+    "build": "python3 scripts/build.py",
+    "verify": "node scripts/verify.mjs"
+  }
+}

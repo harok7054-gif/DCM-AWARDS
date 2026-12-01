@@ -26,7 +26,7 @@ def open_catalog(path):
     db.executescript((ROOT / 'design/schema.sql').read_text(encoding='utf-8'))
     if db.execute('SELECT 1 FROM exhibitions WHERE id=?', (EDITION,)).fetchone():
         return db
-    data = json.loads((ROOT / 'dist/exhibition.json').read_text(encoding='utf-8'))
+    data = json.loads((ROOT / 'web/exhibition.json').read_text(encoding='utf-8'))
     ex = data['edition']
     with db:
         db.execute('INSERT INTO exhibitions(id,name,title,season,status) VALUES (?,?,?,?,?)',
@@ -156,7 +156,7 @@ async def room_socket(request):
 def make_app(db_path):
     app=web.Application();app[DATABASE]=open_catalog(db_path);app[HUB]={};app[LOCK]=asyncio.Lock()
     async def close_db(app): app[DATABASE].close()
-    async def index(_):return web.FileResponse(ROOT/'dist/index.html')
+    async def index(_):return web.FileResponse(ROOT/'web/index.html')
     async def room_client(_):return web.FileResponse(ROOT/'server/room-client.html')
     app.on_cleanup.append(close_db)
     app.router.add_get('/api/v1/exhibitions/{eid}',catalog)
@@ -164,7 +164,7 @@ def make_app(db_path):
     app.router.add_get('/api/v1/rooms/ws',room_socket)
     app.router.add_get('/room-lab',room_client)
     app.router.add_get('/',index)
-    app.router.add_static('/',ROOT/'dist',show_index=False)
+    app.router.add_static('/',ROOT/'web',show_index=False)
     return app
 
 

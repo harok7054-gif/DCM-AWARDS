@@ -1,6 +1,13 @@
 const qs=(s)=>document.querySelector(s);
 const many=(s)=>Array.from(document.querySelectorAll(s));
 const icons={
+ enterArrow:'M4 12 H20 M13 5 L20 12 L13 19',
+ park:'M3 18 Q8 13 13 17 Q17 19 21 16 M7 14 V9 M4 9 L7 3 L10 9 Z M16 14 V9 M13 10 L16 5 L19 10 Z',
+ view:'M2 12 Q6 5 12 5 Q18 5 22 12 Q17 19 12 19 Q6 19 2 12 Z M15 12 A3 3 0 1 1 9 12 A3 3 0 1 1 15 12',
+ wave:'M7 13 L5 9 Q4 7 5.5 7 Q6.2 6.7 7 8 L9 11 L7.8 4.7 Q7.5 3 9 3 Q10 3 10.3 4.6 L11.6 10 L11 3.7 Q11 2 12.5 2 Q13.6 2 13.7 3.5 L14.4 10 L15.2 4.6 Q15.5 3.4 16.5 3.6 Q17.6 3.7 17.4 5.1 L17 12 L18.6 9.7 Q19.6 8 20.7 9 Q21.5 9.6 20.9 11 L18.6 17 Q17 21 13 21 Q10 21 7.9 18 L4 14 Q3 12.7 4.1 12 Q5 11.5 6 12.3 Z',
+ chair:'M5 4 H8 L9 12 H19 V15 H7 L5 4 Z M8 15 L7 21 M17 15 L19 21',
+ jump:'M6 18 Q12 22 18 18 M12 16 V3 M7 8 L12 3 L17 8',
+ chat:'M4 4 H20 V16 H11 L6 20 V16 H4 Z M7.5 8 H16.5 M7.5 11.5 H14',
  cube:'M12 2.6 L20.7 7.4 V16.5 L12 21.5 L3.3 16.5 V7.4 Z M3.4 7.5 L12 12.3 L20.6 7.5 M12 12.3 V21.1',
  grid:'M3.5 3.5 H10 V10 H3.5 Z M14 3.5 H20.5 V10 H14 Z M3.5 14 H10 V20.5 H3.5 Z M14 14 H20.5 V20.5 H14 Z',
  mute:'M3 9 H7 L12 5 V19 L7 15 H3 Z M16 9 L21 15 M21 9 L16 15',
@@ -80,6 +87,14 @@ function openMap(){tour?.resetInput();mapDialog.showModal();}
 many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-help]').forEach(b=>b.addEventListener('click',()=>{tour?.resetInput();helpDialog.showModal();}));
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
+function prepareTour(){
+  if(!pending)pending=Promise.all([import('./tour.js'),exp]).then(([lib])=>lib.createTour(works,{openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  return pending;
+}
+for(const button of many('.hero-actions [data-enter]')){
+  const warm=()=>{prepareTour().catch(()=>{});};
+  for(const event of ['pointerenter','focus','touchstart'])button.addEventListener(event,warm,{once:true,passive:true});
+}
 async function enter(place,workId=null){
   const opening=tourPanel.hidden,serial=++turn;
   if(opening)returnFocus=document.activeElement;
@@ -87,8 +102,7 @@ async function enter(place,workId=null){
   qs('#leave').focus({preventScroll:true});
   try{
     if(!tour){hudAction('공간 여는 중…','cube');qs('#walk-next').disabled=true;
-      if(!pending)pending=Promise.all([import('./tour.js'),exp]).then(([lib])=>lib.createTour(works,{openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
-      tour=await pending;
+      tour=await prepareTour();
     }
     if(serial!==turn)return;
     qs('#walk-next').disabled=false;tour.start(place);if(workId)tour.workView(workId);
@@ -96,7 +110,7 @@ async function enter(place,workId=null){
 }
 function leave(){turn++;tour?.stop();tourPanel.hidden=true;page.inert=false;document.body.classList.remove('touring');
   if(returnFocus?.isConnected && !returnFocus.closest('dialog'))returnFocus.focus({preventScroll:true});
-  else qs('[data-enter=outside]').focus({preventScroll:true});}
+  else qs('.enter-main').focus({preventScroll:true});}
 many('[data-enter]').forEach(b=>b.addEventListener('click',()=>enter(b.dataset.enter)));
 qs('#leave').addEventListener('click',leave);qs('#walk-next').addEventListener('click',()=>tour?.act());
 qs('#art-view').addEventListener('click',()=>enter('hall',works[selected].id));

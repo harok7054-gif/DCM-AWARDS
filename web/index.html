@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f6f2"><title>눈과 빛 사이 | DCM 어워즈 미술관</title>
 <meta name="description" content="눈 덮인 들판에 선 작은 미술관. 온라인 교회 DCM 어워즈의 겨울 전시 시안을 3D로 걸어 보세요.">
-<link rel="preload" as="image" href="assets/exterior.webp"><link rel="stylesheet" href="style.css">
+<link rel="preload" as="image" href="assets/exterior.webp"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="park-ui.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -18,8 +18,8 @@
 <div class="hero-image exterior"></div><div class="hero-image interior"></div><div class="hero-wash"></div>
 <div class="hero-inner"><div class="hero-copy"><div class="eyebrow hero-brow"><i></i>WINTER EXHIBITION</div>
 <h1 id="hero-title">눈과 빛 사이</h1><p class="hero-sub">DCM 어워즈 겨울 기획전</p>
-<p class="hero-desc">눈 덮인 들판의 작은 미술관.<br>따뜻한 빛을 따라 여섯 작품을 만나보세요.</p>
-<div class="hero-actions"><button class="btn-primary" data-enter="outside"><span data-icon="cube"></span>3D 전시 입장</button><a class="btn-ghost" href="#collection"><span data-icon="grid"></span>작품 도록</a></div></div>
+<p class="hero-desc">겨울 공원 한가운데, 따뜻한 빛이 머무는 미술관.<br>전시실에서 여섯 작품을 만나보세요.</p>
+<div class="hero-actions"><button class="btn-primary enter-main" data-enter="hall">입장<span data-icon="enterArrow"></span></button><button class="park-link" data-enter="outside"><span data-icon="park"></span>공원 산책</button></div></div>
 <div class="hero-foot"><div class="scene-legend"><span class="small-line"></span><span id="scene-num">01 / 02</span><span class="foot-divider"></span><span id="scene-name">미술관 외관</span></div>
 <div class="scene-controls"><button data-slide="-1" aria-label="이전 공간 시안"><span data-icon="left"></span></button><button data-slide="1" aria-label="다음 공간 시안"><span data-icon="right"></span></button></div></div>
 </div></section>
@@ -29,19 +29,30 @@
 <footer><span>DCM AWARDS <em>/</em> 온라인 교회 미술관</span><div><button data-map>공간 안내</button><button data-help>관람 방법</button><a class="download-source" hidden href="downloads/DCM_Awards_Demo.zip" download>제작 자료</a></div></footer>
 </main></div>
 <section id="tour" class="tour" hidden aria-label="3D 전시장">
-<canvas id="viewport" tabindex="0" aria-label="3D 공간. 방향키 또는 W A S D로 이동, 드래그 또는 Q E로 회전합니다."></canvas>
+<canvas id="viewport" tabindex="0" aria-label="3D 공간. WASD 또는 방향키로 이동, 드래그로 회전, V 시점 전환, G 인사, F 앉기, 스페이스바 점프, T 대화."></canvas>
 <div class="tour-top"><button id="leave" class="hud-btn"><span data-icon="exit"></span><span>전시 홈</span></button>
-<div class="tour-place"><b id="tour-location">설원</b><small>DCM AWARDS MUSEUM</small></div>
+<div class="tour-place"><b id="tour-location">전시실</b><small id="room-state" aria-live="polite">공유 공간 연결 중</small></div>
 <div class="tour-tools"><button data-map class="hud-btn" aria-label="공간 안내"><span data-icon="map"></span></button><button data-help class="hud-btn" aria-label="종합 조작 안내"><span data-icon="help"></span></button><button class="hud-btn sound-switch" aria-label="환경음 켜기" aria-pressed="false"><span data-icon="mute"></span></button></div></div>
 <div class="tour-center" aria-hidden="true"></div><div id="touch-pad" class="touch-pad" aria-label="이동 조작">
 <button data-move="w" aria-label="앞으로 이동">▲</button><button data-move="a" aria-label="왼쪽으로 이동">◀</button><button data-move="s" aria-label="뒤로 이동">▼</button><button data-move="d" aria-label="오른쪽으로 이동">▶</button></div>
-<div class="tour-bottom"><button class="walk-next" id="walk-next"><span data-icon="door"></span><span>입구로 걸어가기</span></button><div class="tour-hint"><span class="desktop-hint">WASD · 방향키 이동　/　드래그 시선</span><span class="mobile-hint">이동 버튼 · 화면을 밀어 둘러보기</span></div></div>
+<div class="tour-bottom"><button class="walk-next" id="walk-next"><span data-icon="frame"></span><span>첫 작품 위치로</span></button>
+<div class="avatar-strip" role="toolbar" aria-label="아바타 조작">
+<button id="toggle-view" data-gesture="view" title="시점 전환 (V)"><span data-icon="view"></span><b>3인칭</b><kbd>V</kbd></button>
+<button data-gesture="wave" title="인사 (G)"><span data-icon="wave"></span><b>인사</b><kbd>G</kbd></button>
+<button id="toggle-sit" data-gesture="sit" aria-pressed="false" title="앉기 또는 일어서기 (F)"><span data-icon="chair"></span><b>앉기</b><kbd>F</kbd></button>
+<button data-gesture="jump" title="점프 (Space)"><span data-icon="jump"></span><b>점프</b><kbd>␣</kbd></button>
+<button data-gesture="chat" title="전시장 대화 (T)" aria-haspopup="dialog"><span data-icon="chat"></span><b>대화</b><kbd>T</kbd><i id="chat-badge" hidden></i></button>
+</div></div>
+<div id="avatar-feedback" role="status"></div>
 </section>
 <dialog id="art-dialog" aria-labelledby="art-title"><div class="dialog-cap"><span class="dialog-brand">DCM <i>/</i> COLLECTION</span><button class="close" data-close aria-label="작품 닫기"><span data-icon="close"></span></button></div>
 <div class="art-layout"><div class="art-field"><img id="art-img" alt=""></div><div class="art-info"><div class="eyebrow"><i></i><span id="art-count"></span></div><h2 id="art-title"></h2><p id="art-en" lang="en"></p><dl class="art-meta"><dt>분류</dt><dd id="art-kind"></dd><dt>전시</dt><dd>DCM 어워즈 겨울 기획전</dd></dl><p id="art-desc"></p><p class="sample">AI로 제작한 시안 작품입니다.</p><button id="art-view" class="btn-primary"><span data-icon="cube"></span>전시장에서 보기</button><div class="art-pager"><button id="art-prev"><span data-icon="left"></span>이전 작품</button><button id="art-next">다음 작품<span data-icon="right"></span></button></div></div></div></dialog>
-<dialog id="map-dialog" class="small-dialog" aria-labelledby="map-title"><div class="dialog-cap"><span class="dialog-brand">DCM <i>/</i> MUSEUM</span><button class="close" data-close aria-label="공간 안내 닫기"><span data-icon="close"></span></button></div><div class="dialog-body"><div class="eyebrow"><i></i>FLOOR GUIDE</div><h2 id="map-title">공간 안내</h2><p>위치를 선택하면 3D 공간의 해당 지점으로 이동합니다.</p><div class="floorplan"><div class="plan-building"><i class="plan-art p1"></i><i class="plan-art p2"></i><i class="plan-art p3"></i><i class="plan-art p4"></i><i class="plan-art p5"></i><i class="plan-art p6"></i><i class="plan-bench"></i><button class="plan-pin" data-enter="hall">전시실</button></div><div class="plan-path"><button class="plan-pin" data-enter="door">미술관 입구</button></div><button class="plan-pin outside-pin" data-enter="outside">눈 들판</button></div><p class="plan-key"><i></i> 작품 위치 <span></span> 중앙 벤치</p></div></dialog>
+<dialog id="map-dialog" class="small-dialog" aria-labelledby="map-title"><div class="dialog-cap"><span class="dialog-brand">DCM <i>/</i> MUSEUM</span><button class="close" data-close aria-label="공간 안내 닫기"><span data-icon="close"></span></button></div><div class="dialog-body"><div class="eyebrow"><i></i>FLOOR GUIDE</div><h2 id="map-title">공간 안내</h2><p>위치를 선택하면 3D 공간의 해당 지점으로 이동합니다.</p><div class="floorplan"><div class="plan-building"><i class="plan-art p1"></i><i class="plan-art p2"></i><i class="plan-art p3"></i><i class="plan-art p4"></i><i class="plan-art p5"></i><i class="plan-art p6"></i><i class="plan-bench"></i><button class="plan-pin" data-enter="hall">전시실</button></div><div class="plan-path"><button class="plan-pin" data-enter="door">미술관 입구</button></div><div class="park-pins"><button class="plan-pin" data-enter="gazebo">솔마루 정자</button><button class="plan-pin river-pin" data-enter="creek">계곡 다리</button></div><button class="plan-pin outside-pin" data-enter="outside">설원 공원</button></div><p class="plan-key"><i></i> 작품 위치 <span></span> 중앙 벤치</p></div></dialog>
 <dialog id="help-dialog" class="small-dialog" aria-labelledby="help-title"><div class="dialog-cap"><span class="dialog-brand">DCM <i>/</i> MUSEUM</span><button class="close" data-close aria-label="관람 방법 닫기"><span data-icon="close"></span></button></div><div class="dialog-body"><div class="eyebrow"><i></i>VISITOR GUIDE</div><h2 id="help-title">관람 방법</h2><dl class="help-list">
-<div><dt>이동</dt><dd>PC는 WASD 또는 방향키, 휴대폰은 화면 왼쪽의 이동 버튼을 누르세요.</dd></div><div><dt>시선</dt><dd>화면을 드래그하거나 손가락으로 미세요. 키보드 Q와 E로 좌우를 볼 수 있습니다.</dd></div><div><dt>작품</dt><dd>벽에 걸린 작품을 누르거나 가까이에서 감상 버튼을 선택하세요. 작품 도록에서도 모두 열어볼 수 있습니다.</dd></div><div><dt>빠른 이동</dt><dd>공간 안내에서 들판·입구·전시실을 고르세요. Esc를 누르면 열린 창을 닫거나 전시 홈으로 돌아갑니다.</dd></div></dl></div></dialog>
+<div><dt>이동</dt><dd>PC는 WASD 또는 방향키, 휴대폰은 화면 왼쪽의 이동 버튼을 누르세요.</dd></div><div><dt>시선</dt><dd>화면을 드래그하거나 손가락으로 미세요. 키보드 Q와 E로 좌우를 볼 수 있습니다.</dd></div><div><dt>작품</dt><dd>벽에 걸린 작품을 누르거나 가까이에서 감상 버튼을 선택하세요. 작품 도록에서도 모두 열어볼 수 있습니다.</dd></div><div><dt>아바타</dt><dd>V로 1·3인칭을 전환하고 G로 인사합니다. F는 앉기와 일어서기, 스페이스바는 점프입니다. 벤치 가까이에서 앉으면 빈자리에 착석합니다.</dd></div><div><dt>대화</dt><dd>T로 전시장 대화를 엽니다. 같은 전시장에 있는 관람객 모두에게 보내는 글입니다. Enter로 전송하고 Esc로 창을 닫으세요.</dd></div><div><dt>빠른 이동</dt><dd>공간 안내에서 전시실, 입구, 정자, 계곡 다리와 공원으로 이동할 수 있습니다. 전시장에서 Esc를 누르면 홈으로 돌아갑니다.</dd></div></dl></div></dialog>
+<dialog id="chat-dialog" aria-labelledby="chat-title"><div class="chat-head"><div><div class="eyebrow"><i></i>GALLERY CHAT</div><h2 id="chat-title">전시장 대화</h2><p id="chat-state">공유 공간 연결 중</p></div><button class="close" data-close aria-label="대화 닫기"><span data-icon="close"></span></button></div>
+<div id="chat-log" role="log" aria-label="대화 내용" aria-live="polite" aria-relevant="additions"></div>
+<form id="chat-form"><label for="chat-input" class="visually-hidden">모두에게 보낼 메시지</label><input id="chat-input" type="text" maxlength="180" autocomplete="off" placeholder="모두에게 메시지 보내기"><button id="chat-send" class="btn-primary" disabled>보내기</button></form><p id="chat-error" role="status"></p></dialog>
 <div id="notice" role="status"></div>
 <noscript><p>3D 관람과 작품 도록을 열려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
 </body></html>

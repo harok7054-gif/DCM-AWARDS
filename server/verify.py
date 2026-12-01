@@ -19,7 +19,7 @@ async def run(path):
     app=make_app(path)
     async with TestClient(TestServer(app)) as http:
         async with http.get('/api/v1/exhibitions/'+EDITION) as resp:
-            expected=json.loads((ROOT/'dist/exhibition.json').read_text(encoding='utf-8'))
+            expected=json.loads((ROOT/'web/exhibition.json').read_text(encoding='utf-8'))
             assert resp.status==200 and (await resp.json())==expected
         async with http.get('/room-lab') as resp:
             assert resp.status==200 and 'new WebSocket' in await resp.text()

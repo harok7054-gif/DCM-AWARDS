@@ -2,7 +2,7 @@
 
 건축 시안 두 장과 작품 여섯 점은 이 데모를 위해 이미지 생성으로 새로 제작했습니다. 실제 교회 건물, 실제 출품작·수상작의 사진이 아닙니다. 홈 건축 시안은 공간 분위기를 제시하는 이미지이고 보행 장면은 독립적으로 작성한 3D 모델입니다. 3D 재질과 나무 텍스처는 design/make_materials.py 및 make_snow.py에서 절차적으로 생성합니다. 바람 소리는 브라우저에서 합성합니다.
 
-- 외관 시안은 dist/assets/exterior.webp, 실내는 interior.webp입니다.
+- 외관 시안은 web/assets/exterior.webp, 실내는 interior.webp입니다.
 - 여섯 작품은 한 장의 3×2 구성으로 생성한 뒤 각각 work-01.webp부터 work-06.webp까지로 추출했습니다.
 - 제목용 글꼴은 Noto Serif CJK KR의 부분집합입니다. 배포본에 포함된 assets/font-license.txt에 글꼴 라이선스와 고지가 있습니다.
 - 이미지 제작 방법은 내장 이미지 생성이며 사용한 프롬프트는 아래와 같습니다.

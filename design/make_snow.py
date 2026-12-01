@@ -2,7 +2,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image,ImageFilter,ImageDraw
 rng=np.random.default_rng(31);size=1024
-dst=Path(__file__).resolve().parents[1]/'dist'/'assets'
+dst=Path(__file__).resolve().parents[1]/'web'/'assets'
 y,x=np.mgrid[0:size,0:size];xx=x/size*84-42;zz=y/size*84-42
 soft=np.array(Image.fromarray(rng.integers(0,255,(32,32),dtype=np.uint8)).resize((size,size),Image.Resampling.BICUBIC),float)/255
 drifts=2.7*np.sin(zz*1.7+xx*.4+soft*4)+2.4*np.sin(zz*.92-xx*.30+soft*5)+soft*4+rng.normal(0,1.55,(size,size))

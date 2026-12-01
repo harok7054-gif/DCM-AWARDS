@@ -6,3 +6,6 @@ __pycache__/
 *.sqlite3-shm
 .DS_Store
 
+dist/
+.room-data/
+web/downloads/

@@ -1,12 +1,9 @@
+import {scalePlan,inside} from './layout.js';
+import {buildPark} from './park.js';
+export {bounds,viewpoints,canWalk,inside} from './layout.js';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];
-export const bounds = { left:-8.6, right:8.6, front:6.2, back:-6.2, door:2.25 };
-export const viewpoints = {
-  outside:{x:10.6,z:23.2,yaw:-.43,pitch:.035},
-  door:{x:0,z:8.45,yaw:0,pitch:.055},
-  hall:{x:0,z:3.85,yaw:0,pitch:.045}
-};
 export const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 export const minus=(a,b)=>a.map((value,i)=>value-b[i]);
 export const scale=(v,k)=>v.map(value=>value*k);
@@ -17,7 +14,7 @@ const white=[1,1,1];
 export function makeWorld(works) {
   const faces=[], art=[], materials={
     plain:null, entrysign:{sign:true},benchwood:'assets/benchwood.webp', charcoal:'assets/charcoal.webp',oak:'assets/oak.webp',floor:'assets/floor.webp',
-    snow:'assets/snow.webp',snowfield:'assets/snowfield.webp',backwall:'assets/backwall.webp',sidewall:'assets/sidewall.webp',innerwall:'assets/innerwall.webp',
+    snow:'assets/snow.webp',backwall:'assets/backwall.webp',sidewall:'assets/sidewall.webp',innerwall:'assets/innerwall.webp',
     birch0:'assets/birch0.png',birch1:'assets/birch1.png'
   };
   function panel(c,u,v,w,h,mat='plain',color=white,rep=[1,1],twoSided=false) {
@@ -36,20 +33,9 @@ export function makeWorld(works) {
     panel([x,y+h/2,z],X,NZ,w,d,mat,shade(1),repeat);
     panel([x,y-h/2,z],X,Z,w,d,mat,shade(.7),repeat);
   }
-  // All visible surface normals point towards the visitor.
-  panel([0,-.085,0],X,NZ,240,240,'snow',white,[34,34]);
-  panel([0,-.076,0],X,NZ,84,84,'snowfield');
-  // Distant wooded horizon: opaque landscape strips, plus cutout birches at differing depths.
+  buildPark(faces,panel,box);
   let seed=137;
   function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
-  const ridgeY=a=>3.15+1.48*Math.cos(a*3)+.76*Math.sin(a*7)+.29*Math.cos(a*15);
-  for(let i=0;i<80;i++){
-    const a=i*Math.PI/40,b=(i+1)*Math.PI/40,mid=(a+b)/2,rad=69;
-    const left=[Math.sin(a)*rad,-.4,Math.cos(a)*rad],right=[Math.sin(b)*rad,-.4,Math.cos(b)*rad];
-    const topL=[left[0],ridgeY(a),left[2]],topR=[right[0],ridgeY(b),right[2]];
-    panel([(left[0]+right[0])/2,1.1,(left[2]+right[2])/2],[Math.cos(mid),0,-Math.sin(mid)],Y,6,3,'plain',[.71,.76,.79],[1,1],true);
-    faces.at(-1).pts=[left,right,topR,topL];
-  }
   function tree(x,z,h,k,rot=0) {
     panel([x,h*.5-.07,z],[Math.cos(rot),0,Math.sin(rot)],Y,h*.95,h,'birch'+k,white,[1,1],true);
   }
@@ -58,10 +44,8 @@ export function makeWorld(works) {
     tree(Math.sin(a)*rad,Math.cos(a)*rad,h,i%2,-a);
   }
   for(const [x,z,h,k,r] of [[-12,1,8,0,.03],[-14,2.8,7,1,.35],[-13,-5,9.2,0,0],[13,-4,7.3,1,-.5],[14,-1.9,6.7,0,.23],[-19,12,6.3,1,.2],[-10.8,-8,6.7,1,0]])tree(x,z,h,k,r);
-  // A narrow series of stone slabs marks the accessible approach across the snow.
-  for(let i=0;i<12;i++){
-    const z=6.65+i*.98; panel([0,-.052,z],X,NZ,3.14,.86,'plain',i%2?'b4bcc0':'bac0c1');
-  }
+  for(const [x,z,h,kind,angle] of [[-22,8,8,0,0],[-23,13,7,1,.25],[-26,17,8,0,-.4],[19,22,6,1,.1],[21,22,8,0,.3],[-15,26,7,0,-.4],[15,11,6,1,-.5]])tree(x,z,h,kind,angle);
+  const buildingStart=faces.length;
   box([0,-.022,0],17.56,.09,12.75,'plain','8c8c85');
   box([0,4.32,0],17.72,.29,12.89,'charcoal',white,[6,1]);
   box([0,4.495,0],17.78,.075,12.94,'snow',white,[4,3]);
@@ -109,10 +93,17 @@ export function makeWorld(works) {
   }
   box([0,.57,0],3.9,.19,.93,'benchwood','f4e7d4',[1,1]);
   for(const x of [-1.54,1.54]) box([x,.282,0],.24,.48,.80,'benchwood','dcc2a2');
+  // Scale the plan, including wall openings, while preserving wall and eye height.
+  for(const f of faces.slice(buildingStart)){
+    for(const p of [f.c,...f.pts]){p[0]*=scalePlan;p[2]*=scalePlan;}
+    if(f.u[1]===0)f.w*=scalePlan;
+    if(f.v[1]===0)f.h*=scalePlan;
+  }
   for(const w of works){
     const normal=w.wall==='back'?Z:w.wall==='right'?NX:X;
     const u=w.wall==='back'?X:w.wall==='right'?Z:NZ;
     const c=w.wall==='back'?[w.offset,2.02,-5.93]:[w.wall==='right'?8.30:-8.30,2.02,w.offset];
+    c[0]*=scalePlan;c[2]*=scalePlan;
     const pos=d=>c.map((n,i)=>n+normal[i]*d);
     panel(pos(.001),u,Y,2.22,2.22,'plain','7f6d54');
     panel(pos(.025),u,Y,2.16,2.16,'plain','b69a73');
@@ -126,19 +117,14 @@ export function makeWorld(works) {
     art.push({id:w.id,c:pos(.039),u,n:normal,width:2.22,
       view:{x:c[0]+normal[0]*3.65,z:c[2]+normal[2]*3.65,yaw:Math.atan2(-normal[0],normal[2]),pitch:.10}});
   }
+  for(let i=0;i<faces.length;i++){
+    const f=faces[i];f.outdoor=i<buildingStart;f.radius=Math.max(...f.pts.map(p=>Math.hypot(p[0]-f.c[0],p[1]-f.c[1],p[2]-f.c[2])));
+  }
   return {faces,art,materials};
-}
-export function inside(x,z){return Math.abs(x)<8.55 && z>-6.12 && z<6.13;}
-export function canWalk(x,z){
-  if(x<-28||x>28||z<-23||z>35)return false;
-  const r=.24;
-  const hit=(a,b,c,d)=>x>a-r&&x<b+r&&z>c-r&&z<d+r;
-  return !(hit(-8.7,8.7,-6.26,-6.01)||hit(-8.69,-8.42,-6.26,6.26)||
-    hit(8.42,8.7,-6.26,6.26)||hit(-8.65,-2.24,5.96,6.26)||hit(2.24,8.65,5.96,6.26)||hit(-1.95,1.95,-.47,.47));
 }
 export function basis(camera){
   const a=camera.yaw,b=camera.pitch,sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b);
-  return {r:[ca,0,sa],u:[-sa*sb,cb,ca*sb],f:[sa*cb,sb,-ca*cb],pos:[camera.x,1.65,camera.z]};
+  return {r:[ca,0,sa],u:[-sa*sb,cb,ca*sb],f:[sa*cb,sb,-ca*cb],pos:[camera.x,camera.y??1.65,camera.z]};
 }
 export function pickArt(world,camera,dx,dy,aspect){
   if(!inside(camera.x,camera.z))return null;

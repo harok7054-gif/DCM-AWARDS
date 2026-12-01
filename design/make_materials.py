@@ -5,7 +5,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw
 
-dst = Path(__file__).resolve().parents[1] / 'dist' / 'assets'
+dst = Path(__file__).resolve().parents[1] / 'web' / 'assets'
 rng = np.random.default_rng(27)
 
 def image_field(base, field, name, quality=87):

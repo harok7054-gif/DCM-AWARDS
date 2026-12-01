@@ -1,6 +1,7 @@
 // A small triangle rasterizer for browsers without WebGL. Camera and geometry are shared
 // with the GPU path. Perspective-correct UVs and a depth buffer preserve room occlusion.
 import {basis,dot,minus} from './world.js';
+import {inside, bounds, scalePlan} from './layout.js';
 const FOCAL=1/Math.tan(59*Math.PI/360),NEAR=.065;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function mipChain(image){
@@ -62,7 +63,7 @@ export function softwareRenderer(ctx,world,imgs){
       }
     }
   }
-  return (canvas,camera)=>{
+  return (canvas,camera,people)=>{
     if(width!==canvas.width||height!==canvas.height){
       width=canvas.width;height=canvas.height;frame=ctx.createImageData(width,height);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(width*height);
     }
@@ -72,7 +73,25 @@ export function softwareRenderer(ctx,world,imgs){
       const k=clamp((hz-y)/(height*.76),0,1);
       pixels.fill(packed(228-65*k,236-39*k,240-19*k),y*width,(y+1)*width);
     }
-    for(const f of world.faces){
+    const horizontal=width/(height*FOCAL),vertical=1/FOCAL;
+    const capsuleX=Math.hypot(1,horizontal),capsuleY=Math.hypot(1,vertical);
+    function openingVisible(x0,x1,z0,z1,y0,y1){
+      const corners=[[x0,y0,z0],[x0,y1,z0],[x1,y0,z1],[x1,y1,z1]].map(p=>{
+        const d=minus(p,b.pos);return [dot(d,b.r),dot(d,b.u),dot(d,b.f)];
+      });
+      return !(corners.every(p=>p[2]<NEAR)||corners.every(p=>p[0]<-p[2]*horizontal)||corners.every(p=>p[0]>p[2]*horizontal)||
+        corners.every(p=>p[1]<-p[2]*vertical)||corners.every(p=>p[1]>p[2]*vertical));
+    }
+    const skipPark=inside(camera.x,camera.z)&&!openingVisible(-bounds.door-.12,bounds.door+.12,bounds.front-.32,bounds.front-.32,0,3.82)&&
+      !openingVisible(bounds.right-.26,bounds.right-.26,3.61*scalePlan,5.52*scalePlan,.96,3.25);
+    for(const group of [world.faces,people])for(const f of group){
+      if(skipPark&&f.outdoor)continue;
+      if(f.radius!==undefined){
+        const dx=f.c[0]-b.pos[0],dy=f.c[1]-b.pos[1],dz=f.c[2]-b.pos[2],r=f.radius;
+        const forward=dx*b.f[0]+dy*b.f[1]+dz*b.f[2];
+        if(forward+r<NEAR||Math.abs(dx*b.r[0]+dz*b.r[2])>horizontal*forward+r*capsuleX||
+           Math.abs(dx*b.u[0]+dy*b.u[1]+dz*b.u[2])>vertical*forward+r*capsuleY)continue;
+      }
       if(!f.twoSided&&dot(minus(b.pos,f.c),f.norm)<=0)continue;
       const [uMax,vMax]=f.rep,uvs=[[0,vMax],[uMax,vMax],[uMax,0],[0,0]];
       const corners=f.pts.map((p,i)=>{const d=minus(p,b.pos);return{x:dot(d,b.r),y:dot(d,b.u),z:dot(d,b.f),u:uvs[i][0],v:uvs[i][1]};});
