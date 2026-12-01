@@ -3,9 +3,9 @@ import {dirname,extname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {crc32,deflateRawSync} from 'node:zlib';
 
-export const zipFilename='DCM_Awards_Park_v6.zip';
-const originalMedia=new Set(['.webp','.woff','.png']);
-const sourceTypes=new Set(['.md','.py','.js','.mjs','.sql','.json','.html','.txt']);
+export const zipFilename='DCM_Awards_Park_v7.zip';
+const originalMedia=new Set(['.webp','.woff','.png','.mp3']);
+const sourceTypes=new Set(['.md','.py','.js','.mjs','.sql','.json','.html','.txt','.svg']);
 const webTypes=new Set([...originalMedia,'.js','.html','.css','.json','.txt']);
 const archiveDate=((2026-1980)<<9)|(12<<5)|1;
 async function collect(root,dir,allowed,entries){

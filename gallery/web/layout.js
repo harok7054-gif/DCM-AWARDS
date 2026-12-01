@@ -1,11 +1,14 @@
+import {concertChairs,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm7';
 // Horizontal dimensions and positions are in metres. Positive z points into the park.
 export const scalePlan = Math.sqrt(1.5);
 const halfWidth = 8.6 * scalePlan, halfDepth = 6.2 * scalePlan;
 export const bounds = {left:-halfWidth, right:halfWidth, back:-halfDepth, front:halfDepth, door:2.25*scalePlan};
-export const placeLabels={hall:'DCM 어워즈 홀',gazebo:'감람나무 망대',creek:'언약의 다리',river:'말씀의 강물',outside:'대학선교의 뜰',loop:'망대여정이정표의 둘레길'};
+export const placeLabels={hall:'DCM 어워즈 홀',gazebo:'감람나무 망대',creek:'언약의 다리',river:'말씀의 강물',outside:'대학선교의 뜰',loop:'망대여정이정표의 둘레길',upt:'UPT 공연장',districts:'9지부의 뜰'};
 export const ballotBox={x:0,z:0,halfX:.53,halfZ:.43};
 export const keeper={x:-17.65,z:11.25,y:.16,yaw:1.19,name:'망대를 지키는 파수꾼'};
 export const viewpoints = {
+  upt:{x:1.03,z:-14.18,yaw:Math.PI,pitch:.045},
+  districts:{x:districtCourt.x,z:districtCourt.z+5.45,yaw:0,pitch:-.55},
   hall:{x:0,z:3.4,yaw:0,pitch:.07},
   door:{x:0,z:10.7,yaw:0,pitch:.07},
   outside:{x:8.1,z:24.05,yaw:-.39,pitch:.045},
@@ -35,10 +38,11 @@ export const benches=[
     ['back-west',-9.3,-16.7,1],['back-east',9.3,-16.7,1],['lookout',4,-19.65,0]
   ].map(([id,x,z,turn])=>({id,x,z,width:2.35,depth:.64,seat:.52,yaw:turn*Math.PI}))
 ];
+const seatSurfaces=[...benches,...concertChairs];
 export const seats=benches.flatMap(b=>{
   const n=b.id==='hall'?5:3;
   return Array.from({length:n},(_,i)=>({id:b.id+'-'+(i+1),outdoor:!b.indoor,x:b.x+(i-(n-1)/2)*.73,z:b.z,yaw:b.yaw,seat:b.seat}));
-});
+}).concat(concertChairs.map(c=>({id:c.id,concert:true,outdoor:false,x:c.x,z:c.z,yaw:c.yaw,seat:c.seat})));
 export const creekZ=x=>16.2+1.95*Math.sin(x*.117)+.7*Math.sin(x*.247+.4);
 export const creekHalf=x=>1.66+.25*Math.cos(x*.19);
 export const bridge={x:0,half:1.57,start:12.8,end:20.55};
@@ -70,12 +74,12 @@ export const gardenPlaces={
   east:{x:18,z:-8.7,label:'동쪽 눈꽃 마당'}
 };
 export function benchAt(x,z,radius=0){
-  return benches.find(b=>hits(x,z,b.x-b.width/2,b.x+b.width/2,b.z-b.depth/2,b.z+b.depth/2,radius));
+  return seatSurfaces.find(b=>hits(x,z,b.x-b.width/2,b.x+b.width/2,b.z-b.depth/2,b.z+b.depth/2,radius));
 }
 export const benchHeight=b=>b.id==='gazebo'?b.seat+.16:b.seat;
 export function supportY(x,z){const b=benchAt(x,z,.165);return b?benchHeight(b):floorY(x,z);}
 export function canWalk(x,z,footY=-Infinity){
-  if(!isInPark(x,z)||!architecturalClear(x,z))return false;
+  if(!isInPark(x,z)||!architecturalClear(x,z)||onUptPlatform(x,z,.16))return false;
   if(Math.abs(x-ballotBox.x)<ballotBox.halfX+.18&&Math.abs(z-ballotBox.z)<ballotBox.halfZ+.18)return false;
   if(Math.hypot(x-keeper.x,z-keeper.z)<.41)return false;
   const b=benchAt(x,z,.165);
@@ -100,6 +104,8 @@ export function floorY(x,z){
 }
 export function placeName(x,z,garden){
   if(inside(x,z))return placeLabels.hall;
+  if(atConcert(x,z))return placeLabels.upt;
+  if(onDistrictCourt(x,z))return placeLabels.districts;
   if(Math.abs(x-gazebo.x)<5.5&&Math.abs(z-gazebo.z)<4.1)return placeLabels.gazebo;
   if(Math.abs(x-bridge.x)<bridge.half+.2&&z>=bridge.start&&z<=bridge.end+.25)return placeLabels.creek;
   if(Math.abs(z-creekZ(x))<creekHalf(x)+1.25)return placeLabels.river;
@@ -116,6 +122,9 @@ export function nearestSeat(x,z,occupied){
   return nearbySeats(x,z).find(s=>!occupied.has(s.id))??null;
 }
 export function standingSpot(seat){
+  if(seat.concert){
+    for(const delta of [.58,-.58,.78,-.78])if(canWalk(seat.x+delta,seat.z))return {x:seat.x+delta,z:seat.z};
+  }
   for(const delta of [0,.38,-.38,.78,-.78])for(const direction of [1,-1]){
     const x=seat.x+delta,z=seat.z-Math.cos(seat.yaw)*direction*.98;
     if(canWalk(x,z))return {x,z};

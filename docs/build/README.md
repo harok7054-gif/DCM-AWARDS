@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | 초기 설계서 | `design_v1.py` | v1 작품 목록과 건축 시안, 웹 이미지 |
 | v3·v4·v5 운영 매뉴얼 | `operator_v3.py`, `operator_v4.py`, `operator_v5.py` | `inputs/`에 보관한 각 버전의 온라인 운영 안내와 당시 공원 좌표 |
-| v6 운영 매뉴얼 | `operator_v6.py` | [현재 온라인 안내 원고](../../gallery/web/guide.html)와 `inputs/park-v6.json` |
+| v6 운영 매뉴얼 | `operator_v6.py` | 보관한 `inputs/guide-v6.html`과 `inputs/park-v6.json` |
+| v7 운영 매뉴얼 | `operator_v7.py` | [현재 온라인 운영 안내](../../gallery/web/guide.html), 무대 렌더링, 지부 바닥 지도 |
 
 저장소 최상위 폴더에서 Python 가상환경을 만들고 아래 명령을 실행합니다. Ubuntu·Debian에서는 `fonts-noto-cjk` 패키지에 들어 있는 Noto Sans CJK Regular·Bold와 Noto Serif CJK Regular 글꼴을 사용합니다. 다른 경로에 설치된 경우 `.ttc` 파일들이 있는 폴더를 `DCM_FONT_DIR` 환경 변수로 지정하세요.
 
@@ -14,7 +15,7 @@
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r docs/build/requirements.txt
-python docs/build/operator_v6.py
+python docs/build/operator_v7.py
 python docs/build/design_v1.py
 ```
 

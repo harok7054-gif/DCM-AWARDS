@@ -1,4 +1,4 @@
-import {scalePlan} from './layout.js?rev=dcm6-20261201b';
+import {scalePlan} from './layout.js?rev=dcm7';
 const galleryWalls=[
   ['back','정면 벽',[-5.1,-2.55,0,2.55,5.1]],['left','서쪽 벽',[-4.8,-2.2,.4,3.1,5.2]],
   ['right','동쪽 벽',[-5,-2.6,-.12,2.35]],['front','입구 안쪽',[-5.2,5.2]]

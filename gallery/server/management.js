@@ -6,7 +6,7 @@ import {managementJSON,managementError,limitedBytes} from './http-helpers.js';
 import {adminAccess,readAdminConfig} from './admin-auth.js';
 import {serveAudio,uploadAudio,audioObjectKey} from './audio.js';
 export const mediaMax=650*1024;
-export const contentMax=256*1024;
+export const contentMax=768*1024;
 async function currentRecord(db,catalog){
   const row=await db.prepare('SELECT version,updated,body FROM gallery_content WHERE id=1').first();
   return row?{version:row.version,updated:row.updated,content:cleanContent(JSON.parse(row.body),catalog)}:{version:0,updated:0,content:defaultContent(catalog)};
@@ -20,7 +20,7 @@ export async function managementRequest(req,env,catalog){
       (SELECT 1 FROM gallery_media_index LIMIT 1) AS media, (SELECT 1 FROM award_rounds LIMIT 1) AS awards,
       (SELECT 1 FROM award_batches LIMIT 1) AS batches,(SELECT 1 FROM award_ballots LIMIT 1) AS ballots,(SELECT 1 FROM gallery_room_config LIMIT 1) AS room_config`);
     await Promise.all([schema.first(),env.MEDIA.head('gallery-readiness')]);
-    return managementJSON({status:'ok',release:6});
+    return managementJSON({status:'ok',release:7});
   }
   if(path.startsWith('/api/audio/'))return serveAudio(req,env,path);
   if(mediaURL.test(path)){
@@ -30,9 +30,11 @@ export async function managementRequest(req,env,catalog){
     return new Response(method==='HEAD'?null:object.body,{headers:{'content-type':'image/webp','content-length':String(object.size),'cache-control':'public, max-age=31536000, immutable','x-content-type-options':'nosniff'}});
   }
   if(path==='/api/exhibit'&&method==='GET'){
-    const snap=await currentRecord(db,catalog),etag='"exhibit6-'+snap.version+'"';
+    const version=(await db.prepare('SELECT version FROM gallery_content WHERE id=1').first())?.version??0;
+    const etag='"exhibit7-'+version+'"';
     const headers={'etag':etag,'cache-control':'no-cache'};
     if(req.headers.get('if-none-match')===etag)return new Response(null,{status:304,headers});
+    const snap=await currentRecord(db,catalog);headers.etag='"exhibit7-'+snap.version+'"';
     return managementJSON({version:snap.version,...exhibitForVisitors(snap.content)},200,headers);
   }
   if(path==='/api/awards'||path.startsWith('/api/awards/'))return publicAwards(req,db,path);
@@ -50,11 +52,14 @@ export async function managementRequest(req,env,catalog){
     const body=JSON.parse(new TextDecoder().decode(await limitedBytes(req,contentMax)));
     if(!body||!Number.isSafeInteger(body.version)||body.version<0)return managementError('invalid_content',400);
     const input=body.content;
-    // Preserve devotional pages when an editor from an earlier release posts another change.
-    if(input&&typeof input==='object'&&!Object.hasOwn(input,'readings'))input.readings=(await currentRecord(db,catalog)).content.readings;
+    // Older open editors may still publish the previous edition shape.
+    if(input&&typeof input==='object'){
+      const absent=['readings','concert','districtNews'].filter(k=>!Object.hasOwn(input,k));
+      if(absent.length){const previous=(await currentRecord(db,catalog)).content;for(const k of absent)input[k]=previous[k];}
+    }
     const data=cleanContent(input,catalog);
     const images=[...new Set([...data.works.map(w=>w.image),...Object.values(data.garden.zones).map(z=>z.image)].filter(s=>mediaURL.test(s)))];
-    const urls=[...new Set([...images,...data.music.tracks.map(t=>t.url)])];
+    const urls=[...new Set([...images,...data.music.tracks.map(t=>t.url),...(data.concert.audio?[data.concert.audio]:[])])];
     if(urls.length){
       const known=await stmt('SELECT url FROM gallery_media_index WHERE url IN ('+urls.map(()=>'?').join(',')+')',...urls).all();
       const present=new Set(known.results.map(row=>row.url));

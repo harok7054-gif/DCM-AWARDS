@@ -9,7 +9,7 @@ import {speechDuration,speechExpiry} from '../web/speech.js';
 
 const catalog=JSON.parse(await readFile(new URL('../web/exhibition.json',import.meta.url)));
 const content=defaultContent(catalog),world=makeWorld(content.works,content.garden);
-assert.deepEqual(Object.values(placeLabels),['DCM 어워즈 홀','감람나무 망대','언약의 다리','말씀의 강물','대학선교의 뜰','망대여정이정표의 둘레길']);
+assert.deepEqual(Object.values(placeLabels),['DCM 어워즈 홀','감람나무 망대','언약의 다리','말씀의 강물','대학선교의 뜰','망대여정이정표의 둘레길','UPT 공연장','9지부의 뜰']);
 for(const [id,label] of Object.entries(placeLabels)){
   const v=viewpoints[id];assert.equal(placeName(v.x,v.z),label,id);
 }

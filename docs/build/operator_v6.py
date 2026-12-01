@@ -15,7 +15,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,PageBreak,Flowable,KeepTogether
 
-tree=html.fromstring((GALLERY / 'web' / 'guide.html').read_bytes().decode('utf-8'))
+tree=html.fromstring((INPUTS / 'guide-v6.html').read_bytes().decode('utf-8'))
 base='https://dcm-winter-gallery.jk-park-3802.chatgpt.site'
 out=OUTPUT / 'DCM_Gallery_Operator_Guide_v6_KO.pdf'
 sections={v.get('id'):v for v in tree.xpath('//main/section')}

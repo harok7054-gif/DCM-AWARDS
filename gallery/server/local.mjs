@@ -12,7 +12,7 @@ import {roomRequest} from './room.js';
 import {sourceZip,zipFilename} from '../scripts/source-zip.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url)),web=resolve(root,'web');
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.png':'image/png','.webp':'image/webp','.woff':'font/woff','.zip':'application/zip'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.png':'image/png','.webp':'image/webp','.woff':'font/woff','.mp3':'audio/mpeg','.zip':'application/zip'};
 export async function openDatabase(filename=':memory:'){
   const sql=new DatabaseSync(filename);sql.exec('PRAGMA journal_mode=WAL;');
   sql.exec('CREATE TABLE IF NOT EXISTS local_migrations(name text PRIMARY KEY NOT NULL)');

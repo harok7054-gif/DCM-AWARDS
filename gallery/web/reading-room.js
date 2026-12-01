@@ -18,7 +18,7 @@ export function makeReadingRoom(dialog,initial){
   dialog.addEventListener('close',()=>{version++;});
   return async function open(){
     const serial=++version;pages=lastPublished??initial().filter(p=>p.published);index=0;navigated=false;draw();dialog.showModal();
-    try{const r=await fetch('/api/exhibit?format=6',{cache:'no-store'});if(!r.ok)return;const v=await r.json();
+    try{const r=await fetch('/api/exhibit?format=7',{cache:'no-store'});if(!r.ok)return;const v=await r.json();
       if(serial!==version||!dialog.open||!Array.isArray(v.readings))return;const previous=navigated?pages[index]?.id:null;
       lastPublished=pages=v.readings;index=previous?Math.max(0,pages.findIndex(p=>p.id===previous)):0;draw();
     }catch{}

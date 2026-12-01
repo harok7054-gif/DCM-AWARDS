@@ -9,7 +9,7 @@ import {mediaURL,audioURL} from '../web/content-model.js';
 export function assetReferences(snapshot){
   if(snapshot?.format!=='dcm-gallery-1'||!Array.isArray(snapshot.content?.works))throw Error('운영실에서 내려받은 게시 JSON을 선택하세요.');
   const c=snapshot.content;
-  return [...new Set([...c.works.map(w=>w.image),...Object.values(c.garden.zones).map(z=>z.image),...(c.music?.tracks||[]).map(t=>t.url)].filter(u=>typeof u==='string'&&(mediaURL.test(u)||audioURL.test(u))))];
+  return [...new Set([...c.works.map(w=>w.image),...Object.values(c.garden.zones).map(z=>z.image),...(c.music?.tracks||[]).map(t=>t.url),c.concert?.audio].filter(u=>typeof u==='string'&&(mediaURL.test(u)||audioURL.test(u))))];
 }
 const nameFor=url=>url.split('/').pop()+(mediaURL.test(url)?'.webp':'');
 function verifyBytes(bytes,url){

@@ -1,5 +1,7 @@
-import {buildParkCharacters} from './keeper-models.js?rev=dcm6-20261201b';
-import {benches,keeper,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm6-20261201b';
+import {buildParkCharacters} from './keeper-models.js?rev=dcm7';
+import {benches,keeper,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm7';
+import {concertChairs,districtCourt,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm7';
+import {buildUptStage} from './upt-stage.js?rev=dcm7';
 const X=[1,0,0],Y=[0,1,0],NZ=[0,0,-1];
 const hex=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
 export function buildPark(faces,panel,box,materials,garden={}){
@@ -95,6 +97,27 @@ export function buildPark(faces,panel,box,materials,garden={}){
       panel([x,2.52,z+.056],X,Y,1.34,1.34,frame);
     }
   }
+  buildUptStage(faces,panel,box,materials,uptStage);
+  paving(0,-12.35,9.3,4.26,'bdb6a4');
+  for(const chair of concertChairs){
+    const {x,z,seat:h}=chair;
+    box([x,h-.055,z],chair.width,.11,chair.depth,'benchwood','e5bb89');
+    for(const side of [-1,1]){
+      box([x+side*.23,h/2-.04,z],.065,h-.08,.36,'plain','4c5d54');
+      box([x+side*.23,h+.14,z-.197],.052,.33,.052,'plain','54635a');
+    }
+    box([x,h+.29,z-.199],.59,.20,.065,'benchwood','c49a70');
+  }
+  const {x:cx,z:cz,width:cw,depth:cd}=districtCourt;
+  materials.districtMosaic='assets/district-map.webp';
+  materials.districtSign={plaque:'9지부의 뜰',sub:'DCM  /  DISTRICT COURT'};
+  panel([cx,-.022,cz],X,NZ,cw+.20,cd+.20,'plain','978a72');
+  panel([cx,-.014,cz],X,NZ,cw,cd,'districtMosaic');
+  for(let i=0;i<7;i++)paving(15.6+i,1.88,.84,1.20,i%2?'bfbdb1':'cfccbe');
+  const signX=cx-cw/2-.45,signZ=3.59;
+  for(const dz of [-.76,.76])box([signX,.64,signZ+dz],.11,1.3,.12,'benchwood','a68a6a');
+  box([signX,1.45,signZ],.14,.77,2.24,'benchwood','a58f6b');
+  for(const side of [-1,1])panel([signX+side*.075,1.45,signZ],[0,0,-side],Y,2.12,.67,'districtSign');
   // Plant the shelterbelt behind the compact loop. The inside edge stays open for viewing the frames.
   function spruce(x,z,h){
     const trunk=.10*h;box([x,trunk*.78,z],trunk*.34,trunk*1.8,trunk*.34,'plain','776750');
@@ -112,10 +135,14 @@ export function buildPark(faces,panel,box,materials,garden={}){
     const x=-28+(i%12)*5+random()*1.7,z=-23.6-Math.floor(i/12)*5-random()*1.7;
     spruce(x,z,3.1+random()*3.7);
   }
-  for(const side of [-1,1])for(let i=0;i<7;i++)spruce(side*(22+random()*2.8),-17+i*3.5,2.5+random()*2.4);
+  for(const side of [-1,1])for(let i=0;i<7;i++){
+    let x=side*(22+random()*2.8);const z=-17+i*3.5;
+    if(onDistrictCourt(x,z,2.15))x+=12.4;
+    spruce(x,z,2.5+random()*2.4);
+  }
   if(garden.planting!==false)for(let i=0;i<34;i++){
     const side=i%2?1:-1,z=-20+(i%11)*2.6;
-    grass(side*(20.8+random()*1.4),z,.39+random()*.42);
+    const x=side*(20.8+random()*1.4),h=.39+random()*.42;if(!onDistrictCourt(x,z,.55)&&Math.abs(z-1.88)>1.05)grass(x,z,h);
   }
   if(garden.lights!==false){
     for(let i=10;i<trail.length-4;i+=7){

@@ -1,18 +1,19 @@
-import {makeReadingEditor} from './reading-editor.js?rev=dcm6-20261201b';
-import {makeAwardAdmin} from './award-admin.js?rev=dcm6-20261201b';
-import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm6-20261201b';
-import {cleanContent,maxTracks} from './content-model.js?rev=dcm6-20261201b';
+import {makeVenueEditor} from './venue-editor.js?rev=dcm7';
+import {makeReadingEditor} from './reading-editor.js?rev=dcm7';
+import {makeAwardAdmin} from './award-admin.js?rev=dcm7';
+import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm7';
+import {cleanContent,maxTracks} from './content-model.js?rev=dcm7';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-if(!$('#reading-list')){
+if(!$('#branch-posts')){
   const fresh=new URL(location.href);
-  if(fresh.searchParams.get('dcm_page')!=='dcm6-20261201b'){
-    fresh.searchParams.set('dcm_page','dcm6-20261201b');location.replace(fresh.href);
+  if(fresh.searchParams.get('dcm_page')!=='dcm7'){
+    fresh.searchParams.set('dcm_page','dcm7');location.replace(fresh.href);
   }
 } else {
 const status=msg=>{$('#operation').textContent=msg;};
 let content,posted,version=0,updated=0,catalog,history=[],workId,zoneId='west',tab='art',saving=false,uploading=0,peopleRequest=0;
 const note={conflict:'다른 창에서 먼저 게시했습니다. 현재 입력을 복사한 뒤 게시본 다시 읽기로 최신 내용을 확인하세요.',
-  login:'운영 아이디와 비밀번호를 입력하세요.',credentials:'아이디 또는 비밀번호를 확인하세요.',wait:'로그인 시도가 많습니다. 잠시 후 다시 시도하세요.',admin_setup:'서버에 운영 계정 설정이 필요합니다.',missing_audio:'음원을 찾을 수 없습니다. 파일을 다시 올려주세요.',audio_format:'재생 가능한 MP3, Ogg 또는 WAV 파일을 선택하세요.',invalid_content:'제목, 이미지 대체 텍스트, 공개 안내 제목과 글자 수를 확인하세요.',
+  login:'운영 아이디와 비밀번호를 입력하세요.',credentials:'아이디 또는 비밀번호를 확인하세요.',wait:'로그인 시도가 많습니다. 잠시 후 다시 시도하세요.',admin_setup:'서버에 운영 계정 설정이 필요합니다.',missing_audio:'음원을 찾을 수 없습니다. 파일을 다시 올려주세요.',audio_format:'재생 가능한 MP3, Ogg 또는 WAV 파일을 선택하세요.',invalid_content:'공개할 글의 제목·본문·날짜, 공연 음원 또는 유튜브 주소, 작품 제목과 대체 텍스트를 확인하세요.',
   missing_image:'이 사이트에서 찾을 수 없는 이미지가 있습니다. 원본을 다시 올려주세요.',image_format:'JPG, PNG 또는 WebP 이미지를 선택하세요.',
   too_large:'파일이 너무 큽니다.',gone:'이미 나간 접속입니다.',unavailable:'연결이 지연되고 있습니다. 다시 시도해 주세요.'};
 const sayError=e=>status(note[e.message]||e.message||note.unavailable);
@@ -31,6 +32,12 @@ function ask(title,copy){return new Promise(resolve=>{
 });}
 const readingEditor=makeReadingEditor({pages:()=>content.readings,dirty:()=>flags(),ask,newId:makeId});
 const awardManager=makeAwardAdmin({api,ask});
+const venueEditor=makeVenueEditor({edition:()=>content,changed:flags,ask,newId:makeId,async uploadAudio(file){
+  if(file.size>16*1024*1024){status('공연 음원은 16 MiB 이하 파일을 선택하세요.');return null;}
+  uploading++;flags();status('공연 음원 업로드 중…');
+  try{const r=await api('/api/admin/audio','POST',file);status('공연 음원을 준비했습니다. 변경 게시를 눌러 주세요.');return r;}
+  catch(e){sayError(e);return null;}finally{uploading--;flags();}
+}});
 let capacityRevision=null;
 async function loadCapacity(){
   try{const c=await api('/api/admin/capacity');capacityRevision=c.revision;$('#room-capacity').value=c.capacity;}
@@ -91,7 +98,7 @@ async function load(resume=false){
     }
     posted=cleanContent(snap.content,catalog);content=structuredClone(posted);version=snap.version;updated=snap.updated;history=snap.history;
     if(!content.works.some(w=>w.id===workId))workId=content.works[0]?.id;
-    $('#gate').hidden=true;$('#desk').hidden=false;drawWork();drawZone();drawMusic();readingEditor.draw();drawHistory();flags();
+    $('#gate').hidden=true;$('#desk').hidden=false;drawWork();drawZone();drawMusic();readingEditor.draw();venueEditor.draw();drawHistory();flags();
     const wanted=location.hash.slice(1);const target=all('[data-tab]').find(b=>b.dataset.tab===(wanted||tab));target?.click();
   }catch(e){
     showGate(e.message);
@@ -113,6 +120,7 @@ for(const b of all('[data-tab]'))b.onclick=()=>{
   for(const p of all('.pane'))p.hidden=p.id!==tab;
   for(const item of all('[data-tab]'))item.setAttribute('aria-pressed',String(item===b));
   $('.publish').hidden=['awards','visitors'].includes(tab);
+  if(tab!=='concert')$('#concert-preview').pause();
   if(tab!=='music')for(const a of all('#tracks audio'))a.pause();
   if(tab==='visitors'){void drawPeople();void loadCapacity();}
   if(tab==='awards')awardManager.show();
@@ -158,8 +166,8 @@ $('#save').onclick=async()=>{
   let draft;try{draft=cleanContent(content,catalog);}catch(e){sayError(e);return;}
   const initial=JSON.stringify(content);saving=true;flags();
   try{const r=await api('/api/admin/content','PUT',{version,content:draft});posted=draft;version=r.version;updated=r.updated;
-    if(JSON.stringify(content)===initial){content=structuredClone(posted);drawWork();drawZone();drawMusic();readingEditor.draw();}
-    status('게시했습니다. 미술관을 새로고침하면 최신 내용이 표시됩니다.');void refreshHistory();
+    if(JSON.stringify(content)===initial){content=structuredClone(posted);drawWork();drawZone();drawMusic();readingEditor.draw();venueEditor.draw();}
+    status('게시했습니다. 공연 음악과 지부 소식은 열린 관람 화면에도 반영됩니다.');void refreshHistory();
   }catch(e){sayError(e);}finally{saving=false;flags();}
 };
 $('#reload-state').onclick=async()=>{if(saving||uploading)return;if(dirty()&&!await ask('게시본을 다시 읽을까요?','현재 창의 미게시 변경은 지워집니다.'))return;await load();status('최신 게시본을 읽었습니다.');};
@@ -185,9 +193,11 @@ $('#refresh-people').onclick=drawPeople;setInterval(()=>{if(!$('#desk').hidden&&
 $('#export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({format:'dcm-gallery-1',version,content:posted},null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='DCM-gallery-v'+version+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('게시 데이터를 JSON으로 내려받았습니다.');};
 $('#import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{if(f.size>256*1024)throw Error('too_large');const b=JSON.parse(await f.text());if(b.format!=='dcm-gallery-1')throw Error('invalid_content');
-    const restored=cleanContent(b.content,catalog);if(dirty()&&!await ask('백업을 불러올까요?','현재 창에서 편집 중인 내용이 백업 데이터로 바뀝니다.'))return;
-    content=restored;drawWork();drawZone();drawMusic();readingEditor.draw();flags();status('백업을 불러왔습니다. 내용을 검토하고 변경 게시를 누르세요.');
+  try{if(f.size>1536*1024)throw Error('too_large');const b=JSON.parse(await f.text());if(b.format!=='dcm-gallery-1')throw Error('invalid_content');
+    const incoming=b.content;if(!incoming||typeof incoming!=='object')throw Error('invalid_content');
+    for(const k of ['concert','districtNews'])if(!Object.hasOwn(incoming,k))incoming[k]=content[k];
+    const restored=cleanContent(incoming,catalog);if(dirty()&&!await ask('백업을 불러올까요?','현재 창에서 편집 중인 내용이 백업 데이터로 바뀝니다.'))return;
+    content=restored;drawWork();drawZone();drawMusic();readingEditor.draw();venueEditor.draw();flags();status('백업을 불러왔습니다. 내용을 검토하고 변경 게시를 누르세요.');
   }catch(err){sayError(err);}
 };
 window.addEventListener('beforeunload',e=>{if(dirty()||awardManager.dirty()){e.preventDefault();e.returnValue='';}});

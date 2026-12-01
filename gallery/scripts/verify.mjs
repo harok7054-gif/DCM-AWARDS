@@ -79,7 +79,7 @@ try{
     const request=new Request('https://gallery.local'+path),resp=await worker.fetch(request,env);assert.equal(resp.status,200);
     if(path.endsWith('.zip')){
       assert.equal(resp.headers.get('content-type'),'application/zip');
-      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v6.zip"/);
+      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v7.zip"/);
     }
     const expected=await file('web'+(path==='/'?'/index.html':path));const actual=Buffer.from(await resp.arrayBuffer());assert.deepEqual(createHash('sha256').update(actual).digest(),createHash('sha256').update(expected).digest());
     const head=await worker.fetch(new Request(request.url,{method:'HEAD'}),env);assert.equal(head.headers.get('content-length'),String(expected.length));assert.equal((await head.arrayBuffer()).byteLength,0);

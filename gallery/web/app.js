@@ -1,15 +1,18 @@
-import {mountAwards} from './award-panel.js?rev=dcm6-20261201b';
-import {makeReadingRoom} from './reading-room.js?rev=dcm6-20261201b';
-import {exhibitPosition} from './placements.js?rev=dcm6-20261201b';
-import {bounds} from './layout.js?rev=dcm6-20261201b';
-import {makeMusicPlayer} from './music.js?rev=dcm6-20261201b';
-import {defaultContent,starterReadings} from './content-model.js?rev=dcm6-20261201b';
+import {makeConcertPlayer} from './concert-player.js?rev=dcm7';
+import {makeDistrictBoard} from './district-board.js?rev=dcm7';
+import {defaultConcert,branchLabels} from './venue-settings.js?rev=dcm7';
+import {mountAwards} from './award-panel.js?rev=dcm7';
+import {makeReadingRoom} from './reading-room.js?rev=dcm7';
+import {exhibitPosition} from './placements.js?rev=dcm7';
+import {bounds} from './layout.js?rev=dcm7';
+import {makeMusicPlayer} from './music.js?rev=dcm7';
+import {defaultContent,starterReadings} from './content-model.js?rev=dcm7';
 const qs=(s)=>document.querySelector(s);
 // A previous homepage can outlive a deployment in a browser or intermediary cache.
-if(!qs('#inworld-vote')){
+if(!qs('#district-dialog')){
   const target=new URL(location.href);
-  if(target.searchParams.get('dcm_page')!=='dcm6-20261201b'){
-    target.searchParams.set('dcm_page','dcm6-20261201b');location.replace(target.href);
+  if(target.searchParams.get('dcm_page')!=='dcm7'){
+    target.searchParams.set('dcm_page','dcm7');location.replace(target.href);
   }
 } else {
 const many=(s)=>Array.from(document.querySelectorAll(s));
@@ -43,6 +46,10 @@ many('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 const artDialog=qs('#art-dialog'),mapDialog=qs('#map-dialog'),helpDialog=qs('#help-dialog');
 const tourPanel=qs('#tour'),page=qs('#page');let works=[],readings=[],garden=null,contentVersion=-1,selected=0,filter='전체',tour=null,pending=null,turn=0,slide=0,noticeTimer;
 let ambient=null,noiseSource=null,soundEnabled=false,soundChoice=null,musicTitle='';
+let concert=defaultConcert(),inConcert=false,stageSound=null,regularWanted=false,audioEpoch=0;
+let editionTag='',checkPending=false,catalogIdentity='';
+const board=makeDistrictBoard(()=>tour?.resetInput());
+const concertPlayer=makeConcertPlayer({changed:displayAudio,toggle(on){stageSound=on;syncConcert();}});
 const music=makeMusicPlayer(new Audio(),(on,title)=>{soundEnabled=on;musicTitle=title||'';displayAudio();},notice);
 function notice(msg){clearTimeout(noticeTimer);qs('#notice').textContent=msg;if(msg)noticeTimer=setTimeout(()=>qs('#notice').textContent='',3400);}
 async function audioPlay(){
@@ -54,17 +61,56 @@ async function audioPlay(){
     const node=ambient.createBufferSource(),low=ambient.createBiquadFilter(),gain=ambient.createGain();node.buffer=buffer;node.loop=true;low.type='lowpass';low.frequency.value=520;gain.gain.value=.35;node.connect(low);low.connect(gain);gain.connect(ambient.destination);node.start();noiseSource=node;
   }
 }
-function displayAudio(){many('.sound-switch').forEach(b=>{b.setAttribute('aria-pressed',String(soundEnabled));const what=music.available()?'배경음악':'겨울 환경음';b.setAttribute('aria-label',what+(soundEnabled?' 끄기':' 켜기'));b.title=musicTitle?what+' · '+musicTitle:what;icon(b.querySelector('[data-icon]'),soundEnabled?'sound':'mute');if(b.querySelector('.sound-text'))b.querySelector('.sound-text').textContent=soundEnabled?'소리 켜짐':'소리 꺼짐';});}
-many('.sound-switch').forEach(b=>b.addEventListener('click',async()=>{
+function displayAudio(){
+  const on=inConcert?concertPlayer.isPlaying():soundEnabled;
+  const what=inConcert?'공연 음악':music.available()?'배경음악':'겨울 환경음';
+  for(const b of many('.sound-switch')){
+    b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',what+(on?' 끄기':' 켜기'));
+    b.title=inConcert?what+' · '+concert.title:musicTitle?what+' · '+musicTitle:what;
+    icon(b.querySelector('[data-icon]'),on?'sound':'mute');
+    b.disabled=inConcert&&concert.source==='off';
+    const label=b.querySelector('.sound-text');if(label)label.textContent=on?'소리 켜짐':'소리 꺼짐';
+  }
+}
+function syncConcert(){
+  concertPlayer.update(concert,inConcert&&!tourPanel.hidden,!document.hidden&&!qs('dialog[open]'),stageSound??(soundChoice!==false));
+  displayAudio();
+}
+function pauseRegular(){
+  ++audioEpoch;music.stop();void ambient?.suspend().catch(()=>{});soundEnabled=false;displayAudio();
+}
+async function startRegular(){
+  const epoch=++audioEpoch;
+  if(music.available()){await music.start();return;}
   try{
-    soundChoice=!soundEnabled;
-    if(soundEnabled){music.stop();await ambient?.suspend();soundEnabled=false;}
-    else if(music.available()){await music.start();}
-    else{await audioPlay();soundEnabled=true;}
-    displayAudio();
-  }catch{notice('소리를 재생할 수 없습니다. 다시 눌러 주세요.');}
+    await audioPlay();
+    if(epoch!==audioEpoch||inConcert||document.hidden){if(inConcert||!regularWanted||document.hidden)await ambient?.suspend();return;}
+    soundEnabled=true;displayAudio();
+  }catch{if(epoch===audioEpoch)notice('소리를 재생할 수 없습니다. 소리 버튼을 다시 눌러 주세요.');}
+}
+function venueChanged(inside,district){
+  board.place(district);
+  if(inside===inConcert)return;
+  inConcert=inside;
+  if(inside)pauseRegular();
+  syncConcert();
+  if(!inside&&regularWanted&&!document.hidden&&!tourPanel.hidden)void startRegular();
+}
+many('.sound-switch').forEach(b=>b.addEventListener('click',()=>{
+  if(inConcert){
+    if(concertPlayer.isPlaying()){stageSound=false;syncConcert();}
+    else concertPlayer.retry();
+    return;
+  }
+  soundChoice=regularWanted=!soundEnabled;
+  if(regularWanted)void startRegular();else pauseRegular();
 }));
-document.addEventListener('visibilitychange',()=>{if(soundEnabled&&ambient){if(document.hidden)ambient.suspend().catch(()=>{});else ambient.resume().catch(()=>{});}});
+new MutationObserver(syncConcert).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+document.addEventListener('visibilitychange',()=>{
+  syncConcert();
+  if(document.hidden)pauseRegular();
+  else{if(!inConcert&&regularWanted)void startRegular();void checkEdition();}
+});
 function changeSlide(step){
   slide=(slide+step+2)%2;qs('.hero').dataset.scene=slide?'inside':'outside';
   qs('#scene-name').textContent=slide?'DCM 어워즈 홀 내부':'미술관 외관';qs('#scene-num').textContent=slide?'02 / 02':'01 / 02';
@@ -76,10 +122,14 @@ function setNav(){const c=qs('#collection').getBoundingClientRect();const atWork
 }window.addEventListener('scroll',setNav,{passive:true});setNav();
 async function exhibition(){
   let d;
-  try{const res=await fetch('/api/exhibit?format=6');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;}
+  try{const res=await fetch('/api/exhibit?format=7');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;editionTag=res.headers.get('etag')||'';}
   catch{const base=await fetch('/exhibition.json');if(!base.ok)throw Error('catalog');d=defaultContent(await base.json());}
   works=d.works;garden=d.garden;readings=Array.isArray(d.readings)?d.readings:starterReadings();
+  catalogIdentity=JSON.stringify([works,garden,d.music]);
+  concert=d.concert||defaultConcert();board.update(d.districtNews||{});syncConcert();
   if(d.music)music.setPlaylist(d.music);
+  const selectDistrict=qs('#map-district');
+  for(const [id,label] of Object.entries(branchLabels))selectDistrict.add(new Option(label,id));
   const plan=qs('.plan-building'),select=qs('#map-work');select.replaceChildren();
   for(const w of works){
     const p=exhibitPosition(w);if(!p)continue;
@@ -96,12 +146,20 @@ async function exhibition(){
 }
 const exp=exhibition();
 async function checkEdition(){
-  if(document.hidden||contentVersion<0)return;
-  try{const r=await fetch('/api/exhibit?format=6',{headers:{'If-None-Match':'"exhibit6-'+contentVersion+'"'}});
-    const banner=qs('#catalog-change');if(banner&&r.status===200&&(await r.json()).version>contentVersion)banner.hidden=false;
-  }catch{}
+  if(document.hidden||!garden||checkPending)return;
+  checkPending=true;
+  try{
+    const r=await fetch('/api/exhibit?format=7',{headers:editionTag?{'If-None-Match':editionTag}:{}});
+    if(r.status!==200)return;
+    const d=await r.json();if(d.version<contentVersion)return;
+    editionTag=r.headers.get('etag')||'';contentVersion=d.version;
+    concert=d.concert||defaultConcert();board.update(d.districtNews||{});readings=d.readings||[];syncConcert();
+    const banner=qs('#catalog-change');if(banner)banner.hidden=JSON.stringify([d.works,d.garden,d.music])===catalogIdentity;
+  }catch{}finally{checkPending=false;}
 }
-setInterval(checkEdition,60000);window.addEventListener('pageshow',e=>{if(e.persisted)checkEdition();});
+let lastLobbyCheck=0;
+setInterval(()=>{if(!tourPanel.hidden||Date.now()-lastLobbyCheck>=60000){if(tourPanel.hidden)lastLobbyCheck=Date.now();void checkEdition();}},5000);
+window.addEventListener('focus',checkEdition);window.addEventListener('pageshow',e=>{if(e.persisted)void checkEdition();});
 qs('#refresh-edition')?.addEventListener('click',()=>location.reload());
 exp.catch(()=>{qs('#work-list').textContent='도록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';});
 function renderFilters(){const menu=qs('#filters');menu.replaceChildren();
@@ -157,16 +215,18 @@ many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-h
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm6-20261201b'),exp]).then(([lib])=>lib.createTour(works,{garden,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm7'),exp]).then(([lib])=>lib.createTour(works,{garden,venueChanged,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){
   const warm=()=>{prepareTour().catch(()=>{});};
   for(const event of ['pointerenter','focus','touchstart'])button.addEventListener(event,warm,{once:true,passive:true});
 }
-async function enter(place,workId=null){
+async function enter(place,workId=null,districtId=null){
   const opening=tourPanel.hidden,serial=++turn;
-  if(opening){returnFocus=document.activeElement;if(soundChoice!==false&&music.available()&&!soundEnabled)void music.start();}
+  if(opening){returnFocus=document.activeElement;regularWanted=soundEnabled||(soundChoice!==false&&music.available());
+    if(place!=='upt'&&regularWanted&&!soundEnabled)void startRegular();
+  }
   many('dialog[open]').forEach(d=>d.close());tourPanel.hidden=false;page.inert=true;document.body.classList.add('touring');
   qs('#leave').focus({preventScroll:true});
   try{
@@ -174,10 +234,13 @@ async function enter(place,workId=null){
       tour=await prepareTour();
     }
     if(serial!==turn)return;
+    if(opening&&soundChoice!==false&&music.available()&&!regularWanted){regularWanted=true;if(place!=='upt')void startRegular();}
     qs('#walk-next').disabled=false;tour.start(place);if(workId)tour.workView(workId);
+    if(districtId)tour.districtView(districtId);void checkEdition();
   }catch(e){if(serial!==turn)return;leave();notice('3D 화면을 열 수 없습니다. 작품 도록에서 작품을 감상하실 수 있습니다.');console.error(e);}
 }
-function leave(){if(music.available())music.stop();turn++;tour?.stop();tourPanel.hidden=true;page.inert=false;document.body.classList.remove('touring');
+function leave(){turn++;tour?.stop();tourPanel.hidden=true;inConcert=false;board.place(null);regularWanted=false;
+  syncConcert();pauseRegular();page.inert=false;document.body.classList.remove('touring');
   if(returnFocus?.isConnected && !returnFocus.closest('dialog'))returnFocus.focus({preventScroll:true});
   else qs('.enter-main').focus({preventScroll:true});}
 many('[data-enter]').forEach(b=>b.addEventListener('click',()=>enter(b.dataset.enter)));
@@ -185,5 +248,9 @@ qs('#leave').addEventListener('click',leave);qs('#walk-next').addEventListener('
 qs('#art-view').addEventListener('click',()=>enter('hall',works[selected].id));
 qs('#art-dialog').addEventListener('keydown',e=>{if(voteDialog.open)return;if(e.key==='ArrowRight'){e.preventDefault();qs('#art-next').click();}if(e.key==='ArrowLeft'){e.preventDefault();qs('#art-prev').click();}});
 
+qs('#map-district-form').addEventListener('submit',e=>{e.preventDefault();enter('districts',null,qs('#map-district').value);});
 qs('#map-work-form')?.addEventListener('submit',e=>{e.preventDefault();const id=qs('#map-work').value;if(id)enter('hall',id);});
+const initialPlace=new URLSearchParams(location.search).get('visit');
+if(initialPlace==='upt'||initialPlace==='districts')void enter(initialPlace);
+
 }
