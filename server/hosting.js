@@ -15,6 +15,6 @@ export default {async fetch(request,env){
   }
   const asset=FILES[path==='/'?'/index.html':['/admin','/guide'].includes(path)?path+'.html':path];
   if(!Array.isArray(asset))return new Response('Not found',{status:404});
-  return new Response(head?null:decode64(asset[1]),{headers:{'content-type':asset[0],'content-length':String(asset[2]),'cache-control':'private, no-cache','x-content-type-options':'nosniff'}});
+  return new Response(head?null:decode64(asset[1]),{headers:{'content-type':asset[0],'content-length':String(asset[2]),'cache-control':asset[0].startsWith('text/html')?'private, no-store':'private, no-cache','x-content-type-options':'nosniff'}});
 }};
 

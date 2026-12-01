@@ -1,6 +1,6 @@
-import {scalePlan,inside} from './layout.js';
-import {buildPark} from './park.js';
-export {bounds,viewpoints,canWalk,inside} from './layout.js';
+import {scalePlan,inside} from './layout.js?rev=dcm3-20261201a';
+import {buildPark} from './park.js?rev=dcm3-20261201a';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm3-20261201a';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];

@@ -1,4 +1,4 @@
-import {gardenPlaces} from './layout.js';
+import {gardenPlaces} from './layout.js?rev=dcm3-20261201a';
 export const mediaURL=/^\/api\/media\/[a-f0-9]{64}$/;
 export function defaultContent(catalog){
   const zones=Object.fromEntries(Object.entries(gardenPlaces).map(([id,g])=>[id,{name:g.label,

@@ -1,5 +1,12 @@
-import {defaultContent} from './content-model.js';
+import {defaultContent} from './content-model.js?rev=dcm3-20261201a';
 const qs=(s)=>document.querySelector(s);
+// A previous homepage can outlive a deployment in a browser or intermediary cache.
+if(!qs('#refresh-edition')){
+  const target=new URL(location.href);
+  if(target.searchParams.get('dcm_page')!=='dcm3-20261201a'){
+    target.searchParams.set('dcm_page','dcm3-20261201a');location.replace(target.href);
+  }
+}
 const many=(s)=>Array.from(document.querySelectorAll(s));
 const icons={
  enterArrow:'M4 12 H20 M13 5 L20 12 L13 19',
@@ -68,11 +75,11 @@ const exp=exhibition();
 async function checkEdition(){
   if(document.hidden||contentVersion<0)return;
   try{const r=await fetch('/api/exhibit',{headers:{'If-None-Match':'"exhibit-'+contentVersion+'"'}});
-    if(r.status===200&&(await r.json()).version>contentVersion)qs('#catalog-change').hidden=false;
+    const banner=qs('#catalog-change');if(banner&&r.status===200&&(await r.json()).version>contentVersion)banner.hidden=false;
   }catch{}
 }
 setInterval(checkEdition,60000);window.addEventListener('pageshow',e=>{if(e.persisted)checkEdition();});
-qs('#refresh-edition').addEventListener('click',()=>location.reload());
+qs('#refresh-edition')?.addEventListener('click',()=>location.reload());
 exp.catch(()=>{qs('#work-list').textContent='도록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';});
 function renderFilters(){const menu=qs('#filters');menu.replaceChildren();
   for(const k of ['전체',...new Set(works.map(w=>w.kind))]){
@@ -113,7 +120,7 @@ many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-h
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm3-20261201a'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){

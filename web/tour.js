@@ -1,10 +1,10 @@
-import {makeWorld,pickArt} from './world.js';
-import {canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js';
-import {makeRenderer} from './renderer.js';
-import {avatarFaces,firstPersonWave} from './avatar.js';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js';
-import {displayed} from './peer-link.js';
-import {makeRoom} from './room.js';
+import {makeWorld,pickArt} from './world.js?rev=dcm3-20261201a';
+import {canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm3-20261201a';
+import {makeRenderer} from './renderer.js?rev=dcm3-20261201a';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm3-20261201a';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm3-20261201a';
+import {displayed} from './peer-link.js?rev=dcm3-20261201a';
+import {makeRoom} from './room.js?rev=dcm3-20261201a';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;

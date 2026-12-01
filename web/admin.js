@@ -1,4 +1,4 @@
-import {cleanContent} from './content-model.js';
+import {cleanContent} from './content-model.js?rev=dcm3-20261201a';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const status=msg=>{$('#operation').textContent=msg;};
 let content,posted,version=0,updated=0,catalog,history=[],workId,zoneId='west',tab='art',saving=false,uploading=0,peopleRequest=0;

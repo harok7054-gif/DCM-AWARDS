@@ -18,6 +18,9 @@ async function call(path,method='GET',body,headers={}){
 const admin=(name,method='GET',body)=>call('/api/admin/'+name,method,body,signed);
 const room=(name,body={},token)=>call('/api/room/'+name,'POST',body,token?{'X-Gallery-Token':token}:{});
 try{
+  const home=await worker.fetch(new Request(base+'/'),env);assert.ok(home.headers.get('cache-control').includes('no-store'));
+  const html=await home.text(),src=html.match(/<script[^>]+src="([^"]*app\.js\?rev=[^"]+)"/)?.[1];
+  assert.ok(src);assert.equal((await worker.fetch(new Request(new URL(src,base)),env)).status,200);
   for(const [x,z] of trailPoints())assert.ok(canWalk(x,z),'Loop at '+x+','+z);
   for(const id of ['west','north','east'])assert.ok(canWalk(viewpoints[id].x,viewpoints[id].z));
   for(const x of [-32,-12,-4,0,4,14,32]){
