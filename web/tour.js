@@ -92,16 +92,17 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
     const eye=ground+(seat?seat.seat+.90:1.64)+lift;
     if(!third)return {...player,y:eye};
     const sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
+    const shoulder=Math.min(.225,.22*canvas.clientWidth/Math.max(1,canvas.clientHeight));
     const cameraPitch=limit(player.pitch-.17,-.97,.66);
     const focal=ground+(seat?seat.seat+.58:1.20)+lift;
     let last=0;
     for(let d=.12;d<=4.12;d+=.12){
-      const x=player.x-sn*d+cs*d*.225,z=player.z+cs*d+sn*d*.225,y=focal-Math.tan(cameraPitch)*d+.17;
+      const x=player.x-sn*d+cs*d*shoulder,z=player.z+cs*d+sn*d*shoulder,y=focal-Math.tan(cameraPitch)*d+.17;
       const ceiling=inside(x,z)?3.94:(Math.abs(x+18)<2.9&&Math.abs(z-11.1)<2.9?2.93:Infinity);
       if(!architecturalClear(x,z,.11)||y<floorY(x,z)+.24||y>ceiling)break;last=d;
     }
     if(last<.47)return {...player,y:eye,close:true};
-    return {x:player.x-sn*last+cs*last*.225,z:player.z+cs*last+sn*last*.225,y:focal-Math.tan(cameraPitch)*last+.17,yaw:player.yaw,pitch:cameraPitch};
+    return {x:player.x-sn*last+cs*last*shoulder,z:player.z+cs*last+sn*last*shoulder,y:focal-Math.tan(cameraPitch)*last+.17,yaw:player.yaw,pitch:cameraPitch};
   }
   function frame(t){
     if(!active)return;
