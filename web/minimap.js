@@ -1,10 +1,10 @@
-import {bounds,parkBounds,trailPoints,creekZ,creekHalf,benches,gazebo,bridge,gardenPlaces} from './layout.js?rev=dcm5-20261201a';
+import {bounds,parkBounds,trailPoints,creekZ,creekHalf,benches,gazebo,bridge,gardenPlaces} from './layout.js?rev=dcm6-20261201b';
 // North stays at the top. Metres on both axes use the same drawing scale.
 export function mapPoint(x,z){
-  return [12+(x-parkBounds.left)*2.35,10+(z-parkBounds.back)*2.35];
+  return [12+(x-parkBounds.left)*2.35,104+(z-(parkBounds.front+parkBounds.back)/2)*2.35];
 }
 export function createMinimap(canvas,world){
-  const size=208,base=document.createElement('canvas'),resolution=2;
+  const size=208,base=document.createElement('canvas'),resolution=3;
   base.width=canvas.width=size*resolution;base.height=canvas.height=size*resolution;
   const g=base.getContext('2d'),live=canvas.getContext('2d');g.scale(resolution,resolution);
   g.fillStyle='#e8ede4';g.fillRect(0,0,size,size);
@@ -23,12 +23,13 @@ export function createMinimap(canvas,world){
   rect(0,0,bounds.right-bounds.left-1.1,bounds.front-bounds.back-1.1,'#f7f4e9');
   rect(0,bounds.front,2*bounds.door,1.3,'#f7f4e9');
   rect(gazebo.x,gazebo.z,4.4,4.4,'#837b63');
+  rect(0,0,1.25,1.05,'#936731');
   for(const b of benches)rect(b.x,b.z,b.width,b.depth,'#837b63');
   for(const p of Object.values(gardenPlaces)){const [x,y]=mapPoint(p.x,p.z);g.fillStyle='#72907b';g.beginPath();g.arc(x,y,3,0,Math.PI*2);g.fill();}
   for(const a of world.art){const [x,y]=mapPoint(a.c[0],a.c[2]);g.fillStyle='#ab6942';g.fillRect(x-1.7,y-1.7,3.4,3.4);}
   let last=-Infinity,prevX,prevZ,prevYaw;
   return (player,t)=>{
-    if(t-last<100||canvas.closest('details')?.open===false)return;last=t;
+    if(t-last<100||canvas.closest('#mini-content')?.hidden)return;last=t;
     if(player.x===prevX&&player.z===prevZ&&player.yaw===prevYaw)return;
     prevX=player.x;prevZ=player.z;prevYaw=player.yaw;
     live.setTransform(1,0,0,1,0,0);live.drawImage(base,0,0);live.scale(resolution,resolution);

@@ -14,9 +14,12 @@ export async function awardRow(db,id){
   const row=await db.prepare('SELECT * FROM award_rounds WHERE id=?').bind(id).first();
   if(!row)awardFail('round_missing',404);return row;
 }
-export async function awardList(db,admin){
-  const where=admin?'':" WHERE phase<>'draft'";
-  const all=await db.prepare('SELECT id,title,phase,closes,picks,places,tie_rule,opened,closed,published,revision FROM award_rounds'+where+' ORDER BY created DESC,id').all();
+export async function awardList(db,admin,work=null){
+  if(work!==null&&!/^[a-z0-9][a-z0-9-]{0,63}$/.test(work))awardFail('invalid_choices');
+  let where=admin?'':" WHERE phase<>'draft'";
+  if(work!==null)where+=" AND EXISTS (SELECT 1 FROM json_each(award_rounds.candidates) AS c WHERE json_extract(c.value,'$.id')=?)";
+  const list=db.prepare('SELECT id,title,phase,closes,picks,places,tie_rule,opened,closed,published,revision FROM award_rounds'+where+' ORDER BY created DESC,id');
+  const all=await (work===null?list:list.bind(work)).all();
   return managementJSON({rounds:all.results.map(awardSummary),now:Date.now()});
 }
 export async function awardTally(db,r){

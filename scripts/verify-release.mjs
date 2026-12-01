@@ -34,10 +34,11 @@ function wav(sample=0){
 }
 try{
   const catalog=JSON.parse(await readFile(new URL('../web/exhibition.json',import.meta.url)));
-  const old=defaultContent(catalog);old.works=catalog.works.map(w=>({...w,sample:true}));delete old.music;
+  const old=defaultContent(catalog);old.works=catalog.works.map(w=>({...w,sample:true}));delete old.music;delete old.readings;
   await db.prepare('INSERT INTO gallery_content VALUES(1,7,?,1,?)').bind(JSON.stringify(old),'old').run();
   const upgraded=await read('/api/exhibit');assert.equal(upgraded.version,7);assert.equal(upgraded.works.length,6);assert.equal(upgraded.music.tracks.length,0);
-  assert.ok(upgraded.works.every(w=>w.placement));assert.equal((await request('/api/health')).status,200);
+  assert.ok(upgraded.works.every(w=>w.placement));assert.equal(upgraded.readings.length,2);
+  assert.equal((await read('/api/health')).release,6);
   assert.equal((await request('/api/admin/login','POST',creds,{origin:'https://elsewhere.test'})).status,403);
   const login=await request('/api/admin/login','POST',creds);assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];
   const configState=(await read('/api/admin/state')).content;

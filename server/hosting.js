@@ -11,7 +11,7 @@ export default {async fetch(request,env){
   if(!head&&request.method!=='GET')return new Response(null,{status:405});
   if(path==='/downloads/DCM_Awards_Demo.zip'){
     if(!head&&!sourceArchive)sourceArchive=new Blob(ZIP_PARTS.map(piece=>decode64(piece.ref?FILES[piece.ref][1]:piece.data)));
-    return new Response(head?null:sourceArchive,{headers:{'content-type':'application/zip','content-length':String(ZIP_SIZE),'content-disposition':'attachment; filename="DCM_Awards_Park_v5.zip"','cache-control':'private, no-cache','x-content-type-options':'nosniff'}});
+    return new Response(head?null:sourceArchive,{headers:{'content-type':'application/zip','content-length':String(ZIP_SIZE),'content-disposition':'attachment; filename="DCM_Awards_Park_v6.zip"','cache-control':'private, no-cache','x-content-type-options':'nosniff'}});
   }
   const asset=FILES[path==='/'?'/index.html':['/admin','/guide','/awards'].includes(path)?path+'.html':path];
   if(!Array.isArray(asset))return new Response('Not found',{status:404});

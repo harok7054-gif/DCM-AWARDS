@@ -92,7 +92,7 @@ export async function roomRequest(request,db){
     const [,found]=await db.batch([insert,stmt(publicMessages+' WHERE uid=? AND nonce=?',self.uid,p.nonce),
       stmt('UPDATE gallery_visitors SET seen=? WHERE token=?',now,token),
       stmt('DELETE FROM gallery_messages WHERE sent<? OR id <= (SELECT COALESCE(MAX(id),0)-160 FROM gallery_messages)',now-maxMessageAge)]);
-    return found.results[0]?json({message:found.results[0]}):failure('slow',429);
+    return found.results[0]?json({message:found.results[0],now}):failure('slow',429);
   }
   if(action==='sit'){
     // Compatibility for already-open tabs using the old dedicated seat endpoint.

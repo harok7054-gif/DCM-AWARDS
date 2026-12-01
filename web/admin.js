@@ -1,13 +1,14 @@
-import {makeAwardAdmin} from './award-admin.js?rev=dcm5-20261201a';
-import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm5-20261201a';
-import {cleanContent,maxTracks} from './content-model.js?rev=dcm5-20261201a';
+import {makeReadingEditor} from './reading-editor.js?rev=dcm6-20261201b';
+import {makeAwardAdmin} from './award-admin.js?rev=dcm6-20261201b';
+import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm6-20261201b';
+import {cleanContent,maxTracks} from './content-model.js?rev=dcm6-20261201b';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-if(!$('#award-desk')){
+if(!$('#reading-list')){
   const fresh=new URL(location.href);
-  if(fresh.searchParams.get('dcm_page')!=='dcm5-20261201a'){
-    fresh.searchParams.set('dcm_page','dcm5-20261201a');location.replace(fresh.href);
+  if(fresh.searchParams.get('dcm_page')!=='dcm6-20261201b'){
+    fresh.searchParams.set('dcm_page','dcm6-20261201b');location.replace(fresh.href);
   }
-}
+} else {
 const status=msg=>{$('#operation').textContent=msg;};
 let content,posted,version=0,updated=0,catalog,history=[],workId,zoneId='west',tab='art',saving=false,uploading=0,peopleRequest=0;
 const note={conflict:'다른 창에서 먼저 게시했습니다. 현재 입력을 복사한 뒤 게시본 다시 읽기로 최신 내용을 확인하세요.',
@@ -28,6 +29,7 @@ function ask(title,copy){return new Promise(resolve=>{
   const d=$('#confirm');$('#confirm-title').textContent=title;$('#confirm-copy').textContent=copy;
   d.returnValue='cancel';d.addEventListener('close',()=>resolve(d.returnValue==='confirm'),{once:true});d.showModal();
 });}
+const readingEditor=makeReadingEditor({pages:()=>content.readings,dirty:()=>flags(),ask,newId:makeId});
 const awardManager=makeAwardAdmin({api,ask});
 let capacityRevision=null;
 async function loadCapacity(){
@@ -87,9 +89,9 @@ async function load(resume=false){
       $('#gate').hidden=true;$('#desk').hidden=false;flags();
       status(snap.version===version?'다시 로그인했습니다. 편집을 계속하세요.':note.conflict);return;
     }
-    posted=snap.content;content=structuredClone(posted);version=snap.version;updated=snap.updated;history=snap.history;
+    posted=cleanContent(snap.content,catalog);content=structuredClone(posted);version=snap.version;updated=snap.updated;history=snap.history;
     if(!content.works.some(w=>w.id===workId))workId=content.works[0]?.id;
-    $('#gate').hidden=true;$('#desk').hidden=false;drawWork();drawZone();drawMusic();drawHistory();flags();
+    $('#gate').hidden=true;$('#desk').hidden=false;drawWork();drawZone();drawMusic();readingEditor.draw();drawHistory();flags();
     const wanted=location.hash.slice(1);const target=all('[data-tab]').find(b=>b.dataset.tab===(wanted||tab));target?.click();
   }catch(e){
     showGate(e.message);
@@ -156,7 +158,7 @@ $('#save').onclick=async()=>{
   let draft;try{draft=cleanContent(content,catalog);}catch(e){sayError(e);return;}
   const initial=JSON.stringify(content);saving=true;flags();
   try{const r=await api('/api/admin/content','PUT',{version,content:draft});posted=draft;version=r.version;updated=r.updated;
-    if(JSON.stringify(content)===initial){content=structuredClone(posted);drawWork();drawZone();drawMusic();}
+    if(JSON.stringify(content)===initial){content=structuredClone(posted);drawWork();drawZone();drawMusic();readingEditor.draw();}
     status('게시했습니다. 미술관을 새로고침하면 최신 내용이 표시됩니다.');void refreshHistory();
   }catch(e){sayError(e);}finally{saving=false;flags();}
 };
@@ -185,7 +187,7 @@ $('#export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify
 $('#import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{if(f.size>256*1024)throw Error('too_large');const b=JSON.parse(await f.text());if(b.format!=='dcm-gallery-1')throw Error('invalid_content');
     const restored=cleanContent(b.content,catalog);if(dirty()&&!await ask('백업을 불러올까요?','현재 창에서 편집 중인 내용이 백업 데이터로 바뀝니다.'))return;
-    content=restored;drawWork();drawZone();drawMusic();flags();status('백업을 불러왔습니다. 내용을 검토하고 변경 게시를 누르세요.');
+    content=restored;drawWork();drawZone();drawMusic();readingEditor.draw();flags();status('백업을 불러왔습니다. 내용을 검토하고 변경 게시를 누르세요.');
   }catch(err){sayError(err);}
 };
 window.addEventListener('beforeunload',e=>{if(dirty()||awardManager.dirty()){e.preventDefault();e.returnValue='';}});
@@ -226,3 +228,4 @@ $('#audio-file').onchange=async e=>{
     status('음원을 추가했습니다. 순서와 재생 설정을 확인하고 변경 게시를 누르세요.');
   }catch(err){sayError(err);}finally{uploading--;drawMusic();flags();}
 };
+}

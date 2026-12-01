@@ -1,5 +1,5 @@
-import {basis} from './world.js?rev=dcm5-20261201a';
-import {softwareRenderer} from './software.js?rev=dcm5-20261201a';
+import {basis} from './world.js?rev=dcm6-20261201b';
+import {softwareRenderer} from './software.js?rev=dcm6-20261201b';
 const FOCAL=1/Math.tan(59*Math.PI/360), NEAR=.065;
 const vertex=`
 attribute vec3 p;attribute vec2 uv;attribute vec3 tint;
@@ -24,7 +24,12 @@ function program(gl,vs,fs){
 }
 function labelTexture(t){
   const c=document.createElement('canvas');c.width=512;c.height=128;const cx=c.getContext('2d');
-  if(t.sign){cx.fillStyle='#e1d6b9';cx.font='600 59px Georgia,serif';cx.fillText('DCM AWARDS',14,65);cx.font='19px sans-serif';cx.fillText('겨울 기획전   /   온라인 교회 미술관',16,101);return c;}
+  if(t.plaque){
+    cx.fillStyle='#264536';cx.fillRect(0,0,512,128);cx.strokeStyle='#cbb385';cx.lineWidth=3;cx.strokeRect(6,6,500,116);
+    cx.textAlign='center';cx.fillStyle='#fff3d8';cx.font=t.sub?'bold 52px sans-serif':'bold 36px sans-serif';cx.fillText(t.plaque,256,t.sub?68:78,475);
+    if(t.sub){cx.fillStyle='#dfceac';cx.font='19px Georgia,serif';cx.fillText(t.sub,256,103);}return c;
+  }
+  if(t.sign){cx.fillStyle='#e1d6b9';cx.font='600 59px Georgia,serif';cx.fillText('DCM AWARDS',14,65);cx.font='19px sans-serif';cx.fillText('겨울 기획전',16,101);return c;}
   cx.fillStyle='#f5f1e4';cx.fillRect(0,0,512,128);cx.fillStyle='#393c37';cx.font='600 32px sans-serif';cx.fillText(t.label,17,56,477);
   cx.fillStyle='#715b49';cx.font='italic 24px Georgia,serif';cx.fillText(t.en,18,94,471);return c;
 }

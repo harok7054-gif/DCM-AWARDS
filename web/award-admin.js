@@ -1,4 +1,4 @@
-import {awardElement as el,awardLabels,awardDate,awardMessage,awardResultView,awardCSV} from './award-ui.js?rev=dcm5-20261201a';
+import {awardElement as el,awardLabels,awardDate,awardMessage,awardResultView,awardCSV} from './award-ui.js?rev=dcm6-20261201b';
 const by=id=>document.getElementById(id);
 const newKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
 function kstField(t){return new Date(t+9*3600000).toISOString().slice(0,16);}

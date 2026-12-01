@@ -7,3 +7,4 @@
 @media(max-width:740px){.tracks li{grid-template-columns:1fr}.workspace-nav{overflow:visible}.workspace-nav #logout{margin:0}.music-settings{align-items:flex-start;flex-direction:column}.work-actions span{width:100%}}
 
 .guide-navlinks{display:flex;flex-wrap:wrap;gap:0 16px;font-size:14px;color:#385b46;padding:10px 0 20px}.guide section{scroll-margin-top:16px}.guide pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf1e8;border-radius:5px;padding:12px;font:13px/1.6 monospace}
+.reading-list{padding:0;list-style:none;margin:15px 0}.reading-list li{border:1px solid #c4cdbd;border-radius:6px;margin:8px 0;background:#fbfcf5}.reading-list summary{cursor:pointer;padding:14px;color:#334f3b;font-weight:650}.reading-list details[open] summary{border-bottom:1px solid #d6ddcc}.reading-list .fields{padding:14px;max-width:100%}.reading-list .actions{display:flex;flex-wrap:wrap;gap:8px}

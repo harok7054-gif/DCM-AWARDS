@@ -1,15 +1,17 @@
-import {exhibitPosition} from './placements.js?rev=dcm5-20261201a';
-import {bounds} from './layout.js?rev=dcm5-20261201a';
-import {makeMusicPlayer} from './music.js?rev=dcm5-20261201a';
-import {defaultContent} from './content-model.js?rev=dcm5-20261201a';
+import {mountAwards} from './award-panel.js?rev=dcm6-20261201b';
+import {makeReadingRoom} from './reading-room.js?rev=dcm6-20261201b';
+import {exhibitPosition} from './placements.js?rev=dcm6-20261201b';
+import {bounds} from './layout.js?rev=dcm6-20261201b';
+import {makeMusicPlayer} from './music.js?rev=dcm6-20261201b';
+import {defaultContent,starterReadings} from './content-model.js?rev=dcm6-20261201b';
 const qs=(s)=>document.querySelector(s);
 // A previous homepage can outlive a deployment in a browser or intermediary cache.
-if(!qs('#nav-awards')){
+if(!qs('#inworld-vote')){
   const target=new URL(location.href);
-  if(target.searchParams.get('dcm_page')!=='dcm5-20261201a'){
-    target.searchParams.set('dcm_page','dcm5-20261201a');location.replace(target.href);
+  if(target.searchParams.get('dcm_page')!=='dcm6-20261201b'){
+    target.searchParams.set('dcm_page','dcm6-20261201b');location.replace(target.href);
   }
-}
+} else {
 const many=(s)=>Array.from(document.querySelectorAll(s));
 const icons={
  enterArrow:'M4 12 H20 M13 5 L20 12 L13 19',
@@ -39,7 +41,7 @@ function icon(el,name){
 }
 many('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 const artDialog=qs('#art-dialog'),mapDialog=qs('#map-dialog'),helpDialog=qs('#help-dialog');
-const tourPanel=qs('#tour'),page=qs('#page');let works=[],garden=null,contentVersion=-1,selected=0,filter='전체',tour=null,pending=null,turn=0,slide=0,noticeTimer;
+const tourPanel=qs('#tour'),page=qs('#page');let works=[],readings=[],garden=null,contentVersion=-1,selected=0,filter='전체',tour=null,pending=null,turn=0,slide=0,noticeTimer;
 let ambient=null,noiseSource=null,soundEnabled=false,soundChoice=null,musicTitle='';
 const music=makeMusicPlayer(new Audio(),(on,title)=>{soundEnabled=on;musicTitle=title||'';displayAudio();},notice);
 function notice(msg){clearTimeout(noticeTimer);qs('#notice').textContent=msg;if(msg)noticeTimer=setTimeout(()=>qs('#notice').textContent='',3400);}
@@ -65,7 +67,7 @@ many('.sound-switch').forEach(b=>b.addEventListener('click',async()=>{
 document.addEventListener('visibilitychange',()=>{if(soundEnabled&&ambient){if(document.hidden)ambient.suspend().catch(()=>{});else ambient.resume().catch(()=>{});}});
 function changeSlide(step){
   slide=(slide+step+2)%2;qs('.hero').dataset.scene=slide?'inside':'outside';
-  qs('#scene-name').textContent=slide?'전시실 내부':'미술관 외관';qs('#scene-num').textContent=slide?'02 / 02':'01 / 02';
+  qs('#scene-name').textContent=slide?'DCM 어워즈 홀 내부':'미술관 외관';qs('#scene-num').textContent=slide?'02 / 02':'01 / 02';
 }
 many('[data-slide]').forEach(b=>b.addEventListener('click',()=>changeSlide(Number(b.dataset.slide))));
 function setNav(){const c=qs('#collection').getBoundingClientRect();const atWorks=c.top<=window.innerHeight*.45;
@@ -74,9 +76,9 @@ function setNav(){const c=qs('#collection').getBoundingClientRect();const atWork
 }window.addEventListener('scroll',setNav,{passive:true});setNav();
 async function exhibition(){
   let d;
-  try{const res=await fetch('/api/exhibit');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;}
+  try{const res=await fetch('/api/exhibit?format=6');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;}
   catch{const base=await fetch('/exhibition.json');if(!base.ok)throw Error('catalog');d=defaultContent(await base.json());}
-  works=d.works;garden=d.garden;
+  works=d.works;garden=d.garden;readings=Array.isArray(d.readings)?d.readings:starterReadings();
   if(d.music)music.setPlaylist(d.music);
   const plan=qs('.plan-building'),select=qs('#map-work');select.replaceChildren();
   for(const w of works){
@@ -95,7 +97,7 @@ async function exhibition(){
 const exp=exhibition();
 async function checkEdition(){
   if(document.hidden||contentVersion<0)return;
-  try{const r=await fetch('/api/exhibit',{headers:{'If-None-Match':'"exhibit-'+contentVersion+'"'}});
+  try{const r=await fetch('/api/exhibit?format=6',{headers:{'If-None-Match':'"exhibit6-'+contentVersion+'"'}});
     const banner=qs('#catalog-change');if(banner&&r.status===200&&(await r.json()).version>contentVersion)banner.hidden=false;
   }catch{}
 }
@@ -129,6 +131,17 @@ qs('#art-next').addEventListener('click',()=>showArt(works[(selected+1)%works.le
 qs('#art-prev').addEventListener('click',()=>showArt(works[(selected+works.length-1)%works.length].id));
 many('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 for(const d of many('dialog')){d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});}
+const voteDialog=qs('#inworld-vote'),votePanel=qs('#inworld-vote-panel');let voting=null;
+function openBallot(id=null){
+  if(voteDialog.open)return;
+  tour?.resetInput();qs('#inworld-vote-title').textContent=id?'이 작품에 투표':'전시장 투표함';
+  voting=mountAwards(votePanel,{workId:id});voteDialog.showModal();
+}
+voteDialog.addEventListener('close',()=>{voting?.destroy();voting=null;});
+qs('#art-vote').onclick=()=>openBallot(works[selected]?.id);
+qs('#hud-ballot').onclick=()=>openBallot();
+const openReading=makeReadingRoom(qs('#devotion-dialog'),()=>readings);
+function openKeeper(){tour?.resetInput();qs('#keeper-dialog').showModal();}
 function showGarden(id){
   const z=garden?.zones?.[id];if(!z?.published)return;
   const d=qs('#garden-dialog');qs('#garden-name').textContent=z.name;qs('#garden-title').textContent=z.headline;
@@ -136,12 +149,15 @@ function showGarden(id){
   if(z.image){im.src=z.image;im.alt=z.headline;}else im.removeAttribute('src');
   tour?.resetInput();d.showModal();
 }
+const miniToggle=qs('#mini-toggle');
+miniToggle.onclick=()=>{const body=qs('#mini-content');body.hidden=!body.hidden;qs('#mini-panel').classList.toggle('folded',body.hidden);
+  miniToggle.setAttribute('aria-expanded',String(!body.hidden));miniToggle.setAttribute('aria-label',body.hidden?'미니맵 펼치기':'미니맵 접기');miniToggle.textContent=body.hidden?'+':'−';};
 function openMap(){tour?.resetInput();mapDialog.showModal();}
 many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-help]').forEach(b=>b.addEventListener('click',()=>{tour?.resetInput();helpDialog.showModal();}));
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm5-20261201a'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm6-20261201b'),exp]).then(([lib])=>lib.createTour(works,{garden,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){
@@ -167,6 +183,7 @@ function leave(){if(music.available())music.stop();turn++;tour?.stop();tourPanel
 many('[data-enter]').forEach(b=>b.addEventListener('click',()=>enter(b.dataset.enter)));
 qs('#leave').addEventListener('click',leave);qs('#walk-next').addEventListener('click',()=>tour?.act());
 qs('#art-view').addEventListener('click',()=>enter('hall',works[selected].id));
-qs('#art-dialog').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();qs('#art-next').click();}if(e.key==='ArrowLeft'){e.preventDefault();qs('#art-prev').click();}});
+qs('#art-dialog').addEventListener('keydown',e=>{if(voteDialog.open)return;if(e.key==='ArrowRight'){e.preventDefault();qs('#art-next').click();}if(e.key==='ArrowLeft'){e.preventDefault();qs('#art-prev').click();}});
 
 qs('#map-work-form')?.addEventListener('submit',e=>{e.preventDefault();const id=qs('#map-work').value;if(id)enter('hall',id);});
+}

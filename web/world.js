@@ -1,7 +1,7 @@
-import {exhibitPosition} from './placements.js?rev=dcm5-20261201a';
-import {scalePlan,inside} from './layout.js?rev=dcm5-20261201a';
-import {buildPark} from './park.js?rev=dcm5-20261201a';
-export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm5-20261201a';
+import {exhibitPosition} from './placements.js?rev=dcm6-20261201b';
+import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm6-20261201b';
+import {buildPark} from './park.js?rev=dcm6-20261201b';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm6-20261201b';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];
@@ -56,6 +56,7 @@ export function makeWorld(works,garden={}) {
   }
   for(const [x,z,h,k,r] of [[-12,1,8,0,.03],[-14,2.8,7,1,.35],[-13,-5,9.2,0,0],[13,-4,7.3,1,-.5],[14,-1.9,6.7,0,.23],[-19,12,6.3,1,.2],[-10.8,-8,6.7,1,0]])tree(x,z,h,k,r);
   for(const [x,z,h,kind,angle] of [[-22,8,8,0,0],[-23,13,7,1,.25],[-26,17,8,0,-.4],[19,22,6,1,.1],[21,22,8,0,.3],[-15,26,7,0,-.4],[15,11,6,1,-.5]])tree(x,z,h,kind,angle);
+  for(let i=0;i<18;i++)tree(-26+(i%10)*5.4,-24.4-Math.floor(i/10)*5.3,3.2+rand()*3.2,i%2,rand()*1.7);
   const buildingStart=faces.length;
   box([0,-.022,0],17.56,.09,12.75,'plain','8c8c85');
   box([0,4.32,0],17.72,.29,12.89,'charcoal',white,[6,1]);
@@ -102,14 +103,27 @@ export function makeWorld(works,garden={}) {
       panel([s*4.7,3.794,z],X,Z,.13,.16,'plain','fff0bc');
     }
   }
-  box([0,.57,0],3.9,.19,.93,'benchwood','f4e7d4',[1,1]);
-  for(const x of [-1.54,1.54]) box([x,.282,0],.24,.48,.80,'benchwood','dcc2a2');
+
   // Scale the plan, including wall openings, while preserving wall and eye height.
   for(const f of faces.slice(buildingStart)){
     for(const p of [f.c,...f.pts]){p[0]*=scalePlan;p[2]*=scalePlan;}
     if(f.u[1]===0)f.w*=scalePlan;
     if(f.v[1]===0)f.h*=scalePlan;
   }
+  for(const b of benches.filter(b=>b.indoor)){
+    box([b.x,b.seat-.09,b.z],b.width,.18,b.depth,'benchwood','f4e7d4');
+    for(const side of [-1,1])box([b.x+side*b.width*.39,(b.seat-.15)/2,b.z],.28,b.seat-.15,b.depth*.85,'benchwood','dcc2a2');
+  }
+  const startBox=faces.length,{x:bx,z:bz}=ballotBox;
+  box([bx,.11,bz],1.1,.13,.91,'plain','87704e');
+  box([bx,.42,bz],.72,.55,.63,'oak','d8c19a');
+  box([bx,.91,bz],1.02,.63,.82,'plain','476453');
+  box([bx,1.245,bz],1.08,.07,.86,'plain','c7ad77');
+  box([bx,1.287,bz-.05],.49,.011,.09,'plain','262f2a');
+  panel([bx+.12,1.34,bz-.065],X,[0,.88,-.47],.19,.16,'plain','fff4d4',[1,1],true);
+  materials.ballotLabel={plaque:'투표함',sub:'DCM AWARDS'};
+  for(const side of [-1,1])panel([bx,.93,bz+side*.417],side===1?X:NX,Y,.79,.31,'ballotLabel');
+  for(const f of faces.slice(startBox))f.target='ballot';
   for(const w of works){
     const p=exhibitPosition(w);if(!p)continue;
     const outdoor=p.area==='trail',normal=[p.nx,0,p.nz],u=[p.nz,0,-p.nx],c=[p.x,outdoor?1.78:2.02,p.z];
@@ -128,7 +142,7 @@ export function makeWorld(works,garden={}) {
     materials[label]={label:w.no+'   '+w.title,en:w.en};
     const lc=shifted(c,u,1.05,Y,-1.26);
     panel(lc.map((n,i)=>n+normal[i]*.027),u,Y,.85,.235,label);
-    if(outdoor)for(const f of faces.slice(faceStart))f.outdoor=true;
+    for(const f of faces.slice(faceStart)){if(outdoor)f.outdoor=true;f.target='art';f.workId=w.id;}
     art.push({outdoor,id:w.id,c:pos(.039),u,n:normal,width:2.22,
       view:{x:c[0]+normal[0]*3.65,z:c[2]+normal[2]*3.65,yaw:Math.atan2(-normal[0],normal[2]),pitch:.10}});
   }

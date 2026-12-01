@@ -20,7 +20,7 @@ export async function managementRequest(req,env,catalog){
       (SELECT 1 FROM gallery_media_index LIMIT 1) AS media, (SELECT 1 FROM award_rounds LIMIT 1) AS awards,
       (SELECT 1 FROM award_batches LIMIT 1) AS batches,(SELECT 1 FROM award_ballots LIMIT 1) AS ballots,(SELECT 1 FROM gallery_room_config LIMIT 1) AS room_config`);
     await Promise.all([schema.first(),env.MEDIA.head('gallery-readiness')]);
-    return managementJSON({status:'ok',release:5});
+    return managementJSON({status:'ok',release:6});
   }
   if(path.startsWith('/api/audio/'))return serveAudio(req,env,path);
   if(mediaURL.test(path)){
@@ -30,7 +30,7 @@ export async function managementRequest(req,env,catalog){
     return new Response(method==='HEAD'?null:object.body,{headers:{'content-type':'image/webp','content-length':String(object.size),'cache-control':'public, max-age=31536000, immutable','x-content-type-options':'nosniff'}});
   }
   if(path==='/api/exhibit'&&method==='GET'){
-    const snap=await currentRecord(db,catalog),etag='"exhibit-'+snap.version+'"';
+    const snap=await currentRecord(db,catalog),etag='"exhibit6-'+snap.version+'"';
     const headers={'etag':etag,'cache-control':'no-cache'};
     if(req.headers.get('if-none-match')===etag)return new Response(null,{status:304,headers});
     return managementJSON({version:snap.version,...exhibitForVisitors(snap.content)},200,headers);
@@ -49,7 +49,10 @@ export async function managementRequest(req,env,catalog){
   if(path==='/api/admin/content'&&method==='PUT'){
     const body=JSON.parse(new TextDecoder().decode(await limitedBytes(req,contentMax)));
     if(!body||!Number.isSafeInteger(body.version)||body.version<0)return managementError('invalid_content',400);
-    const data=cleanContent(body.content,catalog);
+    const input=body.content;
+    // Preserve devotional pages when an editor from an earlier release posts another change.
+    if(input&&typeof input==='object'&&!Object.hasOwn(input,'readings'))input.readings=(await currentRecord(db,catalog)).content.readings;
+    const data=cleanContent(input,catalog);
     const images=[...new Set([...data.works.map(w=>w.image),...Object.values(data.garden.zones).map(z=>z.image)].filter(s=>mediaURL.test(s)))];
     const urls=[...new Set([...images,...data.music.tracks.map(t=>t.url)])];
     if(urls.length){

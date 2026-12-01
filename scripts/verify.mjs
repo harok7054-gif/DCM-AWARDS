@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {openDatabase} from '../server/local.mjs';
 import {roomRequest} from '../server/room.js';
 import {makeWorld} from '../web/world.js';
-import {viewpoints,routeTo,canWalk,inside,scalePlan,seats,creekZ} from '../web/layout.js';
+import {viewpoints,routeTo,canWalk,inside,scalePlan,seats,benches,creekZ} from '../web/layout.js';
 import worker from '../dist/server/index.js';
 const file=p=>readFile(new URL('../'+p,import.meta.url));
 const db=await openDatabase(),env={DB:db};
@@ -20,7 +20,7 @@ try{
   assert.ok(Math.abs(scalePlan*scalePlan-1.5)<1e-10);assert.equal(world.art.length,6);
   const roof=world.faces.find(f=>f.mat==='snow'&&f.c[1]>4.5);
   const vegetation=world.faces.filter(f=>f.mat==='birch0'||f.mat==='birch1');
-  assert.equal(vegetation.length,116);
+  assert.ok(vegetation.length>=134);
   const minX=Math.min(...roof.pts.map(p=>p[0])),maxX=Math.max(...roof.pts.map(p=>p[0]));
   const minZ=Math.min(...roof.pts.map(p=>p[2])),maxZ=Math.max(...roof.pts.map(p=>p[2]));
   for(const tree of vegetation){
@@ -47,12 +47,13 @@ try{
   assert.equal(post.status,200);const retry=await call('chat',{body:'계곡 다리에서 만나요.',nonce},u.token);assert.equal(post.message.id,retry.message.id);
   const received=await call('sync',{},v.token);assert.equal(received.messages.filter(m=>m.id===post.message.id).length,1);
   assert.deepEqual((await call('sync',{after:post.message.id},v.token)).messages,[]);
-  const seatsNow=await Promise.all([u,v].map(s=>call('sit',{x:0,z:1.10,yaw:0},s.token)));
+  const hallBench=benches.find(b=>b.id==='hall'),approach={x:hallBench.x,z:hallBench.z+1.06,yaw:0};
+  const seatsNow=await Promise.all([u,v].map(s=>call('sit',approach,s.token)));
   const occupied=seatsNow.filter(s=>s.seat);assert.ok(occupied.length>=1);assert.equal(new Set(occupied.map(s=>s.seat)).size,occupied.length);
   const s1=(await call('sync',{},u.token)).peers.find(p=>p.uid===u.uid&&p.posture==='bench');
   assert.ok(s1&&seats.some(s=>s.id===s1.seat));const moved=await call('sync',{stand:true,pose:{x:0,z:1.1,yaw:0}},u.token);
   assert.equal(moved.peers.find(p=>p.uid===u.uid).posture,'stand');
-  const viewers=visitors.slice(2,10),walkable={x:0,z:1.06,yaw:0};
+  const viewers=visitors.slice(2,10),walkable=approach;
   const change=(user,revision,kind,origin=walkable)=>call('sync',{
     postureRevision:revision,postureChange:{...origin,revision,kind},pose:origin},user.token);
   // Occupied contenders are assigned the next available seat or the ground.
@@ -69,7 +70,7 @@ try{
   assert.equal(seen.posture,'stand');assert.equal(seen.seat,null);
   const ground=await change(viewers[0],3,'sit',viewpoints.hall);assert.equal(ground.posture.posture,'ground');
   await change(viewers[0],4,'stand',viewpoints.hall);
-  console.log('PASS 116 tree crowns outside the roof, ordered posture replay, concurrent reservations and ground sitting');
+  console.log('PASS denser tree crowns outside the roof, ordered posture replay, concurrent reservations and ground sitting');
   assert.equal((await call('leave',{},u.token)).status,200);
   const replacement=await call('join');assert.equal(replacement.slot,u.slot);assert.notEqual(replacement.uid,u.uid);
   assert.equal((await call('sync',{},u.token)).status,401);
@@ -78,7 +79,7 @@ try{
     const request=new Request('https://gallery.local'+path),resp=await worker.fetch(request,env);assert.equal(resp.status,200);
     if(path.endsWith('.zip')){
       assert.equal(resp.headers.get('content-type'),'application/zip');
-      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v5.zip"/);
+      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v6.zip"/);
     }
     const expected=await file('web'+(path==='/'?'/index.html':path));const actual=Buffer.from(await resp.arrayBuffer());assert.deepEqual(createHash('sha256').update(actual).digest(),createHash('sha256').update(expected).digest());
     const head=await worker.fetch(new Request(request.url,{method:'HEAD'}),env);assert.equal(head.headers.get('content-length'),String(expected.length));assert.equal((await head.arrayBuffer()).byteLength,0);

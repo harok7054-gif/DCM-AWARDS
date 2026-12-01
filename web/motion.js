@@ -1,4 +1,4 @@
-import {benchAt,canWalk,floorY,supportY} from './layout.js?rev=dcm5-20261201a';
+import {benchAt,canWalk,floorY,supportY} from './layout.js?rev=dcm6-20261201b';
 
 export const jumpSpeed=4.9, gravity=13;
 export function placeFeet(x,z){return {y:floorY(x,z),vy:0,grounded:true};}

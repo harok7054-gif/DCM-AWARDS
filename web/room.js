@@ -1,10 +1,10 @@
-import {makePresenceFeed} from './presence.js?rev=dcm5-20261201a';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm5-20261201a';
+import {makePresenceFeed} from './presence.js?rev=dcm6-20261201b';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm6-20261201b';
 const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);
 const localTime=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
-export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput,focus}){
+export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,resetInput,focus}){
   const dialog=$('#chat-dialog'),log=$('#chat-log'),input=$('#chat-input'),form=$('#chat-form'),send=$('#chat-send');
   let epoch=0,timer=0,running=false,credentials=null,busy=false,mode='off',place='hall',lastPose='',after=0,unread=0;
   let postureRevision=0,ackRevision=0,desiredPosture=null,wake=false;
@@ -28,7 +28,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
   let latestFeed=0,lastPacket=0,lastRoster=0,capacity=60,waitCount=0;
   const feed=makePresenceFeed(data=>{
     if(!running||closed||!Array.isArray(data.changes)||!Array.isArray(data.gone))return;
-    if(data.messages?.length)addMessages(data.messages,mode!=='live');
+    if(data.messages?.length)addMessages(data.messages,mode!=='live',true,data.now);
     latestFeed=data.now;lastPacket=performance.now();const t=lastPacket,touched=new Set();
     for(const p of data.changes){touched.add(p.uid);peerMap.set(p.uid,serverPeer(p,peerMap.get(p.uid),t,data.now));}
     const removed=data.full?[...peerMap.keys()].filter(id=>!touched.has(id)):data.gone;
@@ -63,10 +63,10 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
     }
     if(atEnd||!dialog.open)log.scrollTop=log.scrollHeight;
   }
-  function addMessages(list,initial=false,advance=true){
+  function addMessages(list,initial=false,advance=true,serverNow=Date.now()){
     let dirty=false;for(const m of list){
       if(advance)after=Math.max(after,m.id);
-      if(messages.has(m.id))continue;messages.set(m.id,m);dirty=true;
+      if(messages.has(m.id))continue;messages.set(m.id,m);dirty=true;spoken?.(m,serverNow);
       if(!initial&&!dialog.open&&m.uid!==credentials?.uid)unread++;
     }
     if(dirty){messages=new Map([...messages].sort((a,b)=>a[0]-b[0]).slice(-50));displayMessages();}
@@ -110,7 +110,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
       const signals=data.signals||[];if(signals.length)signalCursor=signals.at(-1).id;
       fast.update(credentials.uid,data.peers,signals);
       const otherCount=data.peers.length-1;feed.want(otherCount>fast.count()&&!document.hidden?credentials.token:'');
-      addMessages(data.messages,mode!=='live');setMode('live',data.peers.length);
+      addMessages(data.messages,mode!=='live',true,data.now);setMode('live',data.peers.length);
     }catch(e){
       if(generation!==epoch)return;
       if(e.message==='removed'){closed=true;credentials=null;fast.reset();feed.stop();peerMap.clear();changed();setMode('removed',0);return;}
@@ -144,7 +144,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
     form.dataset.draft=draft;form.dataset.nonce=nonce;sending=true;send.disabled=true;$('#chat-error').textContent='';
     try{const data=await api('chat',{body:draft,nonce});if(epoch!==generation)return;
       if(input.value.trim()===draft)input.value='';delete form.dataset.nonce;delete form.dataset.draft;
-      addMessages([data.message],true,false);fast.chat(data.message.id);log.scrollTop=log.scrollHeight;poke();
+      addMessages([data.message],true,false,data.now??data.message.sent);fast.chat(data.message.id);log.scrollTop=log.scrollHeight;poke();
     }catch(e){if(epoch===generation)$('#chat-error').textContent=e.message==='slow'?'잠시 뒤에 다시 보내 주세요.':e.message==='muted'?'운영자가 이 접속의 채팅을 일시 정지했습니다.':'메시지를 보내지 못했습니다. 다시 시도해 주세요.';}
     finally{if(epoch===generation){sending=false;send.disabled=mode!=='live'||!input.value.trim();}}
   });
@@ -159,7 +159,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
   }
   window.addEventListener('pagehide',stop);
   return {start(where){if(running)return;place=where;running=true;epoch++;displayMessages();setMode('joining',0);schedule(0);},stop,open,
-    tick:t=>fast.tick(t),moving(t){const start=t>motionUntil;motionUntil=t+320;if(start)poke();},peers:()=>[...peerMap.values()],slot:()=>credentials?.slot||1,
+    tick:t=>fast.tick(t),moving(t){const start=t>motionUntil;motionUntil=t+320;if(start)poke();},peers:()=>[...peerMap.values()],slot:()=>credentials?.slot||1,uid:()=>credentials?.uid,
     signal(what){if(what==='wave')wave++;if(what==='jump')jump++;poke();},
     setPosture(kind,origin){desiredPosture={...origin,kind,revision:++postureRevision};poke();}
   };

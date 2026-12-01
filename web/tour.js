@@ -1,11 +1,13 @@
-import {createMinimap} from './minimap.js?rev=dcm5-20261201a';
-import {makeWorld,pickArt} from './world.js?rev=dcm5-20261201a';
-import {arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm5-20261201a';
-import {makeRenderer} from './renderer.js?rev=dcm5-20261201a';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm5-20261201a';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm5-20261201a';
-import {displayed} from './peer-link.js?rev=dcm5-20261201a';
-import {makeRoom} from './room.js?rev=dcm5-20261201a';
+import {createMinimap} from './minimap.js?rev=dcm6-20261201b';
+import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm6-20261201b';
+import {makeSpeechLayer} from './speech.js?rev=dcm6-20261201b';
+import {makeWorld} from './world.js?rev=dcm6-20261201b';
+import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm6-20261201b';
+import {makeRenderer} from './renderer.js?rev=dcm6-20261201b';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm6-20261201b';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm6-20261201b';
+import {displayed} from './peer-link.js?rev=dcm6-20261201b';
+import {makeRoom} from './room.js?rev=dcm6-20261201b';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -13,7 +15,7 @@ const jumpHeight=(age)=>age>=0&&age<jumpDuration?2.72*(age/jumpDuration)*(1-age/
 const movement=new Set(['w','s','a','d','q','e','arrowup','arrowdown','arrowleft','arrowright']);
 const gameCodes=new Map(['W','A','S','D','Q','E','V','G','F','T'].map(k=>['Key'+k,k.toLowerCase()]));
 function tourKey(e){return gameCodes.get(e.code)??e.key.toLowerCase();}
-export async function createTour(works,{garden,openGarden,openArt,locationChanged,actionChanged,onExit}){
+export async function createTour(works,{garden,openGarden,openArt,openBallot,openKeeper,openReading,locationChanged,actionChanged,onExit}){
   const world=makeWorld(works,garden),renderer=await makeRenderer(document.querySelector('#viewport'),world),canvas=renderer.canvas;
   const drawMap=createMinimap(document.querySelector('#mini-canvas'),world);
   const qs=s=>document.querySelector(s),keys=new Set();
@@ -21,17 +23,19 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
   let player={...viewpoints.hall},active=false,third=true,frameId=0,dirty=true,previous=0,lastDraw=0;
   let seat=null,walking=false,stride=0,waveStart=-10000,jumpStart=-10000,wasAnimated=false;
   let pointer=null,route=[],action={},selected=null,lastPlace='',lastAction='',timer=0,admissionOrigin=null;
+  const speech=makeSpeechLayer(qs('#speech-layer')),meditate=qs('#meditate');
+  let destination=null,finishFacing=false,stalled=0;
   let feet=placeFeet(player.x,player.z),travelX=0,travelZ=0,networkYaw=player.yaw;
   const dialogOpen=()=>!!document.querySelector('dialog[open]');
   const focus=()=>canvas.focus({preventScroll:true});
-  const resetInput=()=>{keys.clear();route=[];pointer=null;walking=false;dirty=true;};
+  const resetInput=()=>{keys.clear();route=[];destination=null;finishFacing=false;stalled=0;pointer=null;walking=false;dirty=true;};
   const networkPose=()=>({x:+player.x.toFixed(2),z:+player.z.toFixed(2),height:+feet.y.toFixed(3),
     yaw:+Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw)).toFixed(3),walking});
   const room=makeRoom({readPose:networkPose,readDirect:()=>{
     const age=performance.now()-waveStart;
     return {...networkPose(),posture:seat?(seat.id?'bench':'ground'):'stand',seat:seat?.id||null,waveAge:age>=0&&age<1300?Math.round(age):-1};
   },
-    changed:()=>{dirty=true;},admitted(slot){
+    spoken:speech.add,changed:()=>{dirty=true;},admitted(slot){
       if(seat)return;
       if(!admissionOrigin||!active||slot===1||Math.hypot(player.x-admissionOrigin.x,player.z-admissionOrigin.z)>.12)return;
       const spot=arrivalSpot(admissionOrigin,slot);player.x=spot.x;player.z=spot.z;
@@ -48,6 +52,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     viewButton.querySelector('b').textContent=third?'3인칭':'1인칭';
     viewButton.setAttribute('aria-label',(third?'3인칭':'1인칭')+' 시점 · '+(third?'1인칭':'3인칭')+'으로 전환');
     sitButton.querySelector('b').textContent=seat?'일어서기':'앉기';sitButton.setAttribute('aria-pressed',String(!!seat));
+    meditate.hidden=!seat?.outdoor;qs('#walk-next').hidden=!!seat?.outdoor;
     canvas.dataset.view=third?'third':'first';canvas.dataset.posture=seat?'sitting':'standing';
   }
   function hud(){
@@ -62,9 +67,11 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
       if(d<4.45&&facing>.34&&(!near||d<near.d))near={a,d};
     }
     const zone=Object.entries(gardenPlaces).find(([,g])=>Math.hypot(player.x-g.x,player.z-g.z)<6.2)?.[0];
-    action=route.length?{type:'stop',label:'걷기 멈추기',icon:'stop'}:near?{type:'inspect',label:works.find(w=>w.id===near.a.id).title+' 감상',icon:'frame',id:near.a.id}:
+    const atBox=inHall&&Math.hypot(player.x-ballotBox.x,player.z-ballotBox.z)<3.75;
+    const atKeeper=!inHall&&Math.hypot(player.x-keeper.x,player.z-keeper.z)<3.7;
+    action=route.length?{type:'stop',label:'걷기 멈추기',icon:'stop'}:atKeeper?{type:'keeper',label:'파수꾼에게 인사',icon:'wave'}:near?{type:'inspect',label:works.find(w=>w.id===near.a.id).title+' 감상',icon:'frame',id:near.a.id}:atBox?{type:'ballot',label:'중앙 투표함 열기',icon:'frame'}:
       zone&&garden?.zones?.[zone]?.published?{type:'garden',label:garden.zones[zone].headline+' 보기',id:zone,icon:'frame'}:
-      inHall&&works.length?{type:'next',label:selected?'다음 작품 위치로':'첫 작품 위치로',icon:'frame'}:inHall?{type:'map',label:'공간 안내',icon:'map'}:{type:'walk',label:'전시실로 걸어가기',icon:'door'};
+      inHall&&works.length?{type:'next',label:selected?'다음 작품 위치로':'첫 작품 위치로',icon:'frame'}:inHall?{type:'map',label:'공간 안내',icon:'map'}:{type:'walk',label:'DCM 어워즈 홀로 걸어가기',icon:'door'};
     if(lastAction!==action.label){lastAction=action.label;actionChanged(action.label,action.icon);}
   }
   function origin(){
@@ -127,7 +134,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     if(!dialogOpen()&&!document.hidden){
       if(route.length&&!seat){
         const p=route[0],dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*3.65);
-        if(d<.085){route.shift();if(!route.length){player.yaw=viewpoints.hall.yaw;player.pitch=viewpoints.hall.pitch;dirty=true;}}
+        if(d<.085){route.shift();if(!route.length){if(finishFacing){player.yaw=viewpoints.hall.yaw;player.pitch=viewpoints.hall.pitch;}finishFacing=false;dirty=true;}}
         else {player.yaw+=angleDelta(player.yaw,Math.atan2(dx,-dz))*Math.min(1,dt*5);player.pitch+=(.025-player.pitch)*dt*3;moving=move(dx/d*step,dz/d*step);}
       }
       if(keys.size){
@@ -141,6 +148,9 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     }
     const beforeY=feet.y;
     moving=!seat&&advanceWalker(player,feet,travelX,travelZ,dt);
+    if(route.length&&Math.hypot(travelX,travelZ)>.001){
+      stalled=moving?0:stalled+dt;if(stalled>.65){resetInput();info('다른 바닥 지점을 선택해 주세요.');}
+    }
     if(Math.abs(beforeY-feet.y)>.0001)dirty=true;
     canvas.dataset.surface=surfaceName(player.x,player.z,feet);
     if(walking!==moving){walking=moving;dirty=true;room.signal('pose');}
@@ -149,7 +159,8 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     room.tick(t);
     if(!document.hidden)drawMap(player,t);
     const peers=room.peers(),jumpAge=t-jumpStart,waveAge=t-waveStart;
-    const animate=moving||!feet.grounded||jumpAge<jumpDuration||waveAge<waveDuration||peers.some(p=>p.waveEnd>t||(p.jumpStart>0&&t-p.jumpStart<jumpDuration)||t-p.at<p.blend+20);
+    const markerAge=destination?t-destination.at:Infinity;
+    const animate=markerAge<1250||moving||!feet.grounded||jumpAge<jumpDuration||waveAge<waveDuration||peers.some(p=>p.waveEnd>t||(p.jumpStart>0&&t-p.jumpStart<jumpDuration)||t-p.at<p.blend+20);
     if((dirty||animate||wasAnimated)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
       const cam=camera(t),people=[];
       if(third&&!cam.close)people.push({x:player.x,z:player.z,yaw:player.yaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
@@ -159,9 +170,19 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
         const ground=p.posture==='stand'&&pos.y!=null?Math.min(pos.y,supportY(x,z)):floorY(x,z);
         people.push({x,z,yaw:pos.yaw,ground,lift:p.posture==='stand'&&pos.y!=null?Math.max(0,pos.y-ground):(p.jumpStart?jumpHeight(t-p.jumpStart):0),walking:p.walking&&t-p.at<600,stride:t*.009,sitting:p.posture!=='stand',seatHeight:s?.seat??.39,wave:p.waveEnd>t?limit(1-(p.waveEnd-t)/waveDuration,.001,1):0,skinIndex:p.slot-1});
       }
-      const geometry=avatarFaces(people,cam);
+      const geometry=avatarFaces(people,cam);drawDestination(geometry,destination,markerAge);
       if((!third||cam.close)&&waveAge<waveDuration)firstPersonWave(geometry,cam,Math.max(0,waveAge/waveDuration),room.slot()-1);
       renderer.draw(cam,geometry,animate);lastDraw=t;dirty=false;hud();wasAnimated=animate;
+    }
+    if(speech.active()&&!document.hidden){
+      const cam=camera(t),positions=new Map(peers.map(p=>[p.uid,p]));
+      speech.draw(t,cam,canvas.clientWidth/Math.max(1,canvas.clientHeight),id=>{
+        if(id===room.uid())return (!third||cam.close)?'self':[player.x,seat?floorY(player.x,player.z)+seat.seat+1.28:feet.y+1.98,player.z];
+        const p=positions.get(id);if(!p)return null;const pos=displayed(p,t);
+        const s=seats.find(v=>v.id===p.seat);
+        const y=p.posture==='stand'?(pos.y??floorY(pos.x,pos.z))+1.98:floorY(pos.x,pos.z)+(s?.seat??.39)+1.28;
+        return [pos.x,y,pos.z];
+      });
     }
     frameId=requestAnimationFrame(frame);
   }
@@ -180,17 +201,19 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
   }
   function act(){
     if(action.type==='stop'){route=[];dirty=true;}
+    else if(action.type==='ballot'){resetInput();openBallot();}
+    else if(action.type==='keeper'){resetInput();openKeeper();}
     else if(action.type==='map'){qs('.tour-tools [data-map]').click();}
     else if(action.type==='walk'){
       stand(false);
       if(matchMedia('(prefers-reduced-motion: reduce)').matches){go('hall');return;}
-      route=routeTo(player.x,player.z,viewpoints.hall);if(!route.length)info('공간 안내에서 전시실로 이동할 수 있습니다.');dirty=true;
+      finishFacing=true;route=routeTo(player.x,player.z,viewpoints.hall);if(!route.length)info('공간 안내에서 DCM 어워즈 홀로 이동할 수 있습니다.');dirty=true;
     }else if(action.type==='garden'){resetInput();openGarden(action.id);}
     else if(action.type==='inspect'){selected=action.id;resetInput();openArt(action.id);}
     else if(action.type==='next'){const i=works.findIndex(w=>w.id===selected);workView(works[(i+1)%works.length].id);}
     hud();
   }
-  function stop(){active=false;seat=null;cancelAnimationFrame(frameId);clearTimeout(timer);feedback.textContent='';resetInput();room.stop();}
+  function stop(){active=false;seat=null;cancelAnimationFrame(frameId);clearTimeout(timer);feedback.textContent='';resetInput();speech.clear();room.stop();}
   window.addEventListener('keydown',e=>{
     if(!active||dialogOpen()||e.ctrlKey||e.altKey||e.metaKey||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;
     const k=tourKey(e);if(e.isComposing&&!gameCodes.has(e.code))return;
@@ -209,7 +232,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
   }
   canvas.addEventListener('pointerdown',e=>{
     if(!active||pointer||e.button!==0)return;focus();canvas.setPointerCapture(e.pointerId);
-    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,drag:false};route=[];
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,drag:false};route=[];finishFacing=false;stalled=0;
   });
   canvas.addEventListener('pointermove',e=>{
     if(!pointer||pointer.id!==e.pointerId)return;if(Math.hypot(e.clientX-pointer.sx,e.clientY-pointer.sy)>4)pointer.drag=true;
@@ -218,11 +241,24 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
   });
   canvas.addEventListener('pointerup',e=>{
     if(!pointer||pointer.id!==e.pointerId)return;
-    if(!pointer.drag){const r=canvas.getBoundingClientRect(),art=pickArt(world,camera(performance.now()),2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height,r.width/r.height);
-      if(art){selected=art.id;resetInput();openArt(art.id);}}
+    if(!pointer.drag){
+      const r=canvas.getBoundingClientRect(),t=performance.now();
+      const hit=sceneTarget(world,camera(t),2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height,r.width/r.height);
+      if(hit?.type==='art'){selected=hit.id;resetInput();openArt(hit.id);}
+      else if(hit?.type==='ballot'){resetInput();openBallot();}
+      else if(hit?.type==='keeper'){resetInput();openKeeper();}
+      else if(hit?.type==='floor'){
+        stand(false);const bench=benchAt(player.x,player.z,.165);
+        const exit=bench?standingSpot({...bench,x:player.x}):null;
+        const start=exit||player,next=routeTo(start.x,start.z,hit);
+        if(next.length){route=exit?[exit,...next]:next;destination={x:hit.x,z:hit.z,at:t};dirty=true;hud();}
+        else info('걸어갈 수 있는 바닥을 선택해 주세요.');
+      }
+    }
     pointer=null;
   });
   canvas.addEventListener('pointercancel',()=>{pointer=null;});
+  meditate.onclick=()=>{if(active&&seat?.outdoor){resetInput();void openReading();}};
   refreshControls();
   return {start,stop,workView,act,resetInput,focus};
 }

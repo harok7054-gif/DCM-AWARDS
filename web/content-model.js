@@ -1,8 +1,15 @@
-import {gardenPlaces} from './layout.js?rev=dcm5-20261201a';
-import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm5-20261201a';
+import {gardenPlaces} from './layout.js?rev=dcm6-20261201b';
+import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm6-20261201b';
 export const mediaURL=/^\/api\/media\/[a-f0-9]{64}$/;
 export const audioURL=/^\/api\/audio\/[a-f0-9]{64}\.(mp3|ogg|wav)$/;
 export const maxTracks=24;
+export const maxReadings=20;
+export function starterReadings(){
+  return [
+    {id:'blessing',title:'복의 통로로 부르심',reference:'창세기 12장 1–3절',kind:'summary',body:'하나님은 아브람을 새로운 땅으로 부르시며 그를 통해 땅의 모든 족속이 복을 얻게 될 것이라고 약속하십니다.',reflection:'오늘 내가 있는 자리에서 이웃에게 어떤 복을 나눌 수 있을까요?',published:true},
+    {id:'witnesses',title:'땅끝까지 이르는 증인',reference:'사도행전 1장 8절',kind:'summary',body:'예수님은 성령이 임하시면 제자들이 힘을 받아 예루살렘에서 시작해 땅끝까지 자신의 증인이 되리라고 말씀하십니다.',reflection:'오늘 나의 캠퍼스에서 누구의 이야기를 듣고 함께 기도할 수 있을까요?',published:true}
+  ];
+}
 export const blankMusic=()=>({enabled:false,volume:35,repeat:true,tracks:[]});
 export function defaultContent(catalog){
   const zones=Object.fromEntries(Object.entries(gardenPlaces).map(([id,g])=>[id,{name:g.label,
@@ -42,10 +49,18 @@ export function cleanContent(input,catalog){
     if(!t||typeof t.url!=='string'||!audioURL.test(t.url))fail();
     return {id:unique(t.id,trackIds),title:field(t,'title',80,true),url:t.url};
   });
-  return {works,garden:{lights:flag(input.garden.lights),planting:flag(input.garden.planting),zones},
+  const list=input.readings===undefined?starterReadings():input.readings,readingIds=new Set();
+  if(!Array.isArray(list)||list.length>maxReadings)fail();
+  const readings=list.map(r=>{
+    if(!r||!['summary','text'].includes(r.kind))fail();
+    const published=flag(r.published);
+    return {id:unique(r.id,readingIds),title:field(r,'title',80,true),reference:field(r,'reference',100),kind:r.kind,
+      body:field(r,'body',1600,published),reflection:field(r,'reflection',320),published};
+  });
+  return {works,readings,garden:{lights:flag(input.garden.lights),planting:flag(input.garden.planting),zones},
     music:{enabled:flag(m.enabled),volume:m.volume,repeat:flag(m.repeat),tracks}};
 }
 export function exhibitForVisitors(record){
   const zones=Object.fromEntries(Object.entries(record.garden.zones).map(([id,z])=>[id,z.published?z:{name:z.name,decor:z.decor,published:false,headline:'',text:'',image:''}]));
-  return {works:record.works,garden:{...record.garden,zones},music:{...record.music,tracks:record.music.enabled?record.music.tracks:[]}};
+  return {works:record.works,readings:record.readings.filter(r=>r.published),garden:{...record.garden,zones},music:{...record.music,tracks:record.music.enabled?record.music.tracks:[]}};
 }

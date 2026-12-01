@@ -1,4 +1,5 @@
-import {benches,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm5-20261201a';
+import {buildParkCharacters} from './keeper-models.js?rev=dcm6-20261201b';
+import {benches,keeper,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm6-20261201b';
 const X=[1,0,0],Y=[0,1,0],NZ=[0,0,-1];
 const hex=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
 export function buildPark(faces,panel,box,materials,garden={}){
@@ -94,6 +95,28 @@ export function buildPark(faces,panel,box,materials,garden={}){
       panel([x,2.52,z+.056],X,Y,1.34,1.34,frame);
     }
   }
+  // Plant the shelterbelt behind the compact loop. The inside edge stays open for viewing the frames.
+  function spruce(x,z,h){
+    const trunk=.10*h;box([x,trunk*.78,z],trunk*.34,trunk*1.8,trunk*.34,'plain','776750');
+    for(let tier=0;tier<3;tier++){
+      const y=h*(.19+tier*.21),r=h*(.27-tier*.052),tip=[x,y+h*(.49-tier*.045),z];
+      const rim=Array.from({length:6},(_,i)=>[x+r*Math.cos(i*Math.PI/3+.36),y,z+r*Math.sin(i*Math.PI/3+.36)]);
+      for(let i=0;i<6;i++){
+        const a=rim[i],b=rim[(i+1)%6],snow=p=>p.map((v,j)=>v+(tip[j]-v)*(.20+.06*(i%2)));
+        facet([a,b,tip],['4a6555','567260','607869'][i%3]);
+        facet([snow(a),snow(b),[tip[0],tip[1]+.016,tip[2]]],['c0d2c7','d4e1d7','e6ece4'][i%3]);
+      }
+    }
+  }
+  for(let i=0;i<23;i++){
+    const x=-28+(i%12)*5+random()*1.7,z=-23.6-Math.floor(i/12)*5-random()*1.7;
+    spruce(x,z,3.1+random()*3.7);
+  }
+  for(const side of [-1,1])for(let i=0;i<7;i++)spruce(side*(22+random()*2.8),-17+i*3.5,2.5+random()*2.4);
+  if(garden.planting!==false)for(let i=0;i<34;i++){
+    const side=i%2?1:-1,z=-20+(i%11)*2.6;
+    grass(side*(20.8+random()*1.4),z,.39+random()*.42);
+  }
   if(garden.lights!==false){
     for(let i=10;i<trail.length-4;i+=7){
       const q=ribbon[i].ll;box([q[0],.24,q[2]],.13,.52,.13,'plain','505b53');
@@ -140,7 +163,13 @@ export function buildPark(faces,panel,box,materials,garden={}){
     facet([a,b,[b[0],b[1]-.15,b[2]],[a[0],a[1]-.15,a[2]]],'55574f');
     facet([[a[0],3.04,a[2]],[b[0],3.04,b[2]],[gx,4.17,gz]],'947b60');
   }
-  for(const b of benches.slice(1)){
+  const keeperStart=faces.length;
+  buildParkCharacters(panel,box,materials,{keeper,animals:[]});
+  const look=[Math.cos(keeper.yaw),0,-Math.sin(keeper.yaw)];
+  materials.keeperName={plaque:keeper.name};panel([keeper.x,keeper.y+1.69,keeper.z],look,Y,1.95,.38,'keeperName', [1,1,1],[1,1],true);
+  for(const f of faces.slice(keeperStart))f.target='keeper';
+  buildParkCharacters(panel,box,materials,{keeper:null,animals:[{x:-20.0,z:-13.6,y:0,yaw:.9},{x:-20.8,z:-13.85,y:0,yaw:1.22},{x:7.7,z:-19.4,y:0,yaw:-.55}]});
+  for(const b of benches.filter(b=>!b.indoor)){
     const y=b.id==='gazebo'?.16:0,back=Math.cos(b.yaw),h=b.seat;
     for(const offset of [-.21,0,.21])box([b.x,y+h-.055,b.z+offset],b.width,.11,.18,'benchwood','cfaf83');
     for(const dx of [-b.width*.37,b.width*.37]){

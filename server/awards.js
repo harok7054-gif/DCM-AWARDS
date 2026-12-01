@@ -23,7 +23,7 @@ async function castAwardBallot(req,db,r){
 }
 export async function publicAwards(req,db,path){
   const parts=path.slice('/api/awards'.length).split('/').filter(Boolean);
-  if(!parts.length&&req.method==='GET')return awardList(db,false);
+  if(!parts.length&&req.method==='GET')return awardList(db,false,new URL(req.url).searchParams.get('work'));
   if(!parts.length||parts.length>2)awardFail('missing',404);
   const round=await awardRow(db,parts[0]);if(round.phase==='draft')awardFail('round_missing',404);
   if(parts.length===1&&req.method==='GET')return awardDetail(db,round,false);

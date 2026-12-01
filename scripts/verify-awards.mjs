@@ -30,6 +30,8 @@ try{
   const draft={title:'테스트 관람객상',revision:0,candidates:ids,closes:Date.now()+3600000,picks:2,places:1,tieRule:'joint',catalogVersion:source.version};
   let draftReply=await op('awards/'+rid,'PUT',draft);assert.equal(draftReply.status,200);
   assert.equal((await page(rid)).status,404);assert.equal((await page()).data.rounds.length,0);
+  const byWork=id=>call('/api/awards?work='+encodeURIComponent(id));
+  assert.deepEqual((await byWork(ids[0])).data.rounds,[]);
   const stale=await op('awards/'+rid,'PUT',{...draft,title:'오래된 저장'});assert.equal(stale.status,409);
   const batchId=key(),issued=await op('awards/'+rid+'/batches','POST',{id:batchId,quantity:6});
   assert.equal(issued.status,201);const codes=issued.data.codes;assert.equal(new Set(codes).size,6);
@@ -38,6 +40,8 @@ try{
   assert.equal((await cast(rid,codes[0],[ids[0]])).status,404);
   assert.equal((await act(rid,'open',1)).status,200);
   assert.equal((await op('awards/'+rid,'PUT',{...draft,revision:2})).status,409);
+  assert.deepEqual((await byWork(ids[0])).data.rounds.map(r=>r.id),[rid]);
+  assert.deepEqual((await byWork('unlisted-work')).data.rounds,[]);
   const publicOpen=(await page(rid)).data;assert.equal(publicOpen.phase,'open');
   for(const name of ['tally','result','batches','seed','winners'])assert.ok(!(name in publicOpen));
   const batchPath='/api/admin/awards/'+rid+'/batches/'+batchId;assert.equal((await call(batchPath)).status,401);
