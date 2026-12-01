@@ -19,7 +19,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
   let player={...viewpoints.hall},active=false,third=true,frameId=0,dirty=true,previous=0,lastDraw=0;
   let seat=null,walking=false,stride=0,waveStart=-10000,jumpStart=-10000,wasAnimated=false;
   let pointer=null,route=[],action={},selected=null,lastPlace='',lastAction='',timer=0,admissionOrigin=null;
-  let feet=placeFeet(player.x,player.z),travelX=0,travelZ=0;
+  let feet=placeFeet(player.x,player.z),travelX=0,travelZ=0,networkYaw=player.yaw;
   const dialogOpen=()=>!!document.querySelector('dialog[open]');
   const focus=()=>canvas.focus({preventScroll:true});
   const resetInput=()=>{keys.clear();route=[];pointer=null;walking=false;dirty=true;};
@@ -141,6 +141,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     canvas.dataset.surface=surfaceName(player.x,player.z,feet);
     if(walking!==moving){walking=moving;dirty=true;room.signal('pose');}
     if(moving){stride+=dt*9;dirty=true;}
+    if(moving||!feet.grounded||Math.abs(beforeY-feet.y)>.001||Math.abs(angleDelta(player.yaw,networkYaw))>.003){room.moving(t);networkYaw=player.yaw;}
     room.tick(t);
     const peers=room.peers(),jumpAge=t-jumpStart,waveAge=t-waveStart;
     const animate=moving||!feet.grounded||jumpAge<jumpDuration||waveAge<waveDuration||peers.some(p=>p.waveEnd>t||(p.jumpStart>0&&t-p.jumpStart<jumpDuration)||t-p.at<p.blend+20);

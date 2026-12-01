@@ -69,6 +69,22 @@ try{
   assert.equal((await room('sync',{afterSignal:got[0].id,wantSignals:true},two.token)).data.signals.length,0);
   assert.equal((await room('sync',{pose:{x:0,z:0,height:.66,walking:false,yaw:0}},one.token)).status,200);
   assert.equal((await room('sync',{},two.token)).data.peers.find(p=>p.uid===one.uid).height,.66);
+  const noStream=await worker.fetch(new Request(base+'/api/room/stream'),env);assert.equal(noStream.status,401);
+  const streaming=await worker.fetch(new Request(base+'/api/room/stream',{headers:{'X-Gallery-Token':two.token}}),env);
+  assert.equal(streaming.status,200);const reader=streaming.body.getReader();
+  async function packet(){
+    let limit;try{const chunk=await Promise.race([reader.read(),new Promise((_,bad)=>{limit=setTimeout(()=>bad(Error('stream timeout')),4000);})]);
+      assert.ok(!chunk.done);return JSON.parse(new TextDecoder().decode(chunk.value));}finally{clearTimeout(limit);}
+  }
+  assert.ok((await packet()).full);
+  await room('sync',{pose:{x:4.5,z:2,height:.06,walking:true,yaw:0}},one.token);
+  await room('chat',{nonce:'stream-check',body:'스트림 동작 확인'},three.token);
+  let gotMotion=false,gotChat=false;
+  for(let i=0;i<4&&!(gotMotion&&gotChat);i++){
+    const frame=await packet();gotMotion||=frame.changes.some(p=>p.uid===one.uid&&p.x===4.5);
+    gotChat||=frame.messages?.some(m=>m.uid===three.uid&&m.body==='스트림 동작 확인')||false;
+  }
+  await reader.cancel();assert.ok(gotMotion&&gotChat);console.log('PASS authenticated stream transmits peer movement and server-confirmed chat');
   for(const [action,expect] of [['mute',403],['unmute',200]]){
     assert.equal((await admin('visitors/'+one.uid,'POST',{action})).status,200);
     assert.equal((await room('chat',{nonce:'message-'+action,body:'안녕하세요'},one.token)).status,expect);

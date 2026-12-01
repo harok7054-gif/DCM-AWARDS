@@ -1,12 +1,12 @@
 // The pose feed is independent of the browser's outgoing sync, including on networks that filter UDP.
-export function makePresenceFeed(deliver){
+export function makePresenceFeed(deliver,currentMessage){
   let controller=null,token='',timer=0,ready=false,generation=0,attempts=0;
   async function connect(gen){
     if(gen!==generation||!token)return;
     const ac=new AbortController();controller=ac;let watchdog;
     const arm=()=>{clearTimeout(watchdog);watchdog=setTimeout(()=>ac.abort(),7000);};arm();
     try{
-      const r=await fetch('/api/room/stream',{headers:{'X-Gallery-Token':token},cache:'no-store',signal:ac.signal});
+      const r=await fetch('/api/room/stream?after='+currentMessage(),{headers:{'X-Gallery-Token':token},cache:'no-store',signal:ac.signal});
       if(!r.ok||!r.body||!r.headers.get('content-type')?.includes('ndjson'))throw Error('stream');
       const reader=r.body.getReader(),decoder=new TextDecoder();let pending='';
       for(;;){

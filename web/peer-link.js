@@ -22,7 +22,7 @@ export function motionSample(p,old,t,fast){
   return {...p,fromX:from.x,fromZ:from.z,fromY:from.y,fromYaw:from.yaw,at:t,
     blend:Math.max(fast?35:55,Math.min(fast?78:135,old?(t-old.at)*.65:70))};
 }
-export function makePeerLinks({read,receive,signal}){
+export function makePeerLinks({read,receive,signal,chatNotice}){
   const links=new Map(),cooldown=new Map();
   let cause='',self='',allowed=new Set(),seq=0,lastSent=-1000,lastBody='',lastBeat=0;
   const enabled=()=>typeof RTCPeerConnection==='function'&&window.isSecureContext&&document.querySelector('#use-direct')?.checked!==false;
@@ -39,6 +39,7 @@ export function makePeerLinks({read,receive,signal}){
       if(links.get(id)!==l||typeof e.data!=='string'||e.data.length>420)return;
       let p;try{p=JSON.parse(e.data);}catch{return;}
       const t=performance.now();if(!p||typeof p!=='object')return;
+      if(Number.isSafeInteger(p.chat)&&p.chat>0){if(t-l.lastChat>650){l.lastChat=t;chatNotice(p.chat);}return;}
       if(p.ping!==undefined){if(Number.isFinite(p.ping)&&t-l.lastEcho>500){l.lastEcho=t;try{ch.send(JSON.stringify({pong:p.ping}));}catch{}}return;}
       if(p.pong!==undefined){if(p.pong===l.pingAt)l.rtt=Math.round(t-l.pingAt);return;}
       if(!Number.isSafeInteger(p.seq)||p.seq<=l.lastSeq||!isInPark(p.x,p.z)||!Number.isFinite(p.yaw)||Math.abs(p.yaw)>3.15||
@@ -48,7 +49,7 @@ export function makePeerLinks({read,receive,signal}){
   }
   function create(id){
     const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
-    const l={pc,ch:null,lastSeq:-1,lastIn:-1000,lastEcho:-1000,pingAt:0,rtt:null};
+    const l={pc,ch:null,lastSeq:-1,lastIn:-1000,lastEcho:-1000,lastChat:-1000,pingAt:0,rtt:null};
     links.set(id,l);l.timer=setTimeout(()=>{if(links.get(id)===l&&!open(l))close(id,true);},16500);
     pc.ondatachannel=e=>wrap(id,l,e.channel);
     pc.onconnectionstatechange=()=>{if(links.get(id)===l&&['failed','closed'].includes(pc.connectionState))close(id,true);};
@@ -86,6 +87,7 @@ export function makePeerLinks({read,receive,signal}){
       for(const id of allowed)if(self<id&&!links.has(id)&&performance.now()>=(cooldown.get(id)||0))void offer(id);
       for(const msg of signals)void apply(msg);
     },
+    chat(id){for(const l of links.values())if(open(l)&&l.ch.bufferedAmount<4096)try{l.ch.send(JSON.stringify({chat:id}));}catch{}},
     tick(t){
       if(!self||t-lastSent<poseInterval||document.hidden)return;
       const online=[...links.values()].filter(open);if(!online.length)return;lastSent=t;
