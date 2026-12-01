@@ -1,10 +1,11 @@
-import {makeWorld,pickArt} from './world.js?rev=dcm3-20261201a';
-import {canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm3-20261201a';
-import {makeRenderer} from './renderer.js?rev=dcm3-20261201a';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm3-20261201a';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm3-20261201a';
-import {displayed} from './peer-link.js?rev=dcm3-20261201a';
-import {makeRoom} from './room.js?rev=dcm3-20261201a';
+import {createMinimap} from './minimap.js?rev=dcm4-20261201b';
+import {makeWorld,pickArt} from './world.js?rev=dcm4-20261201b';
+import {canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm4-20261201b';
+import {makeRenderer} from './renderer.js?rev=dcm4-20261201b';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm4-20261201b';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm4-20261201b';
+import {displayed} from './peer-link.js?rev=dcm4-20261201b';
+import {makeRoom} from './room.js?rev=dcm4-20261201b';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -14,6 +15,7 @@ const gameCodes=new Map(['W','A','S','D','Q','E','V','G','F','T'].map(k=>['Key'+
 function tourKey(e){return gameCodes.get(e.code)??e.key.toLowerCase();}
 export async function createTour(works,{garden,openGarden,openArt,locationChanged,actionChanged,onExit}){
   const world=makeWorld(works,garden),renderer=await makeRenderer(document.querySelector('#viewport'),world),canvas=renderer.canvas;
+  const drawMap=createMinimap(document.querySelector('#mini-canvas'),world);
   const qs=s=>document.querySelector(s),keys=new Set();
   const viewButton=qs('#toggle-view'),sitButton=qs('#toggle-sit'),feedback=qs('#avatar-feedback');
   let player={...viewpoints.hall},active=false,third=true,frameId=0,dirty=true,previous=0,lastDraw=0;
@@ -52,7 +54,9 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     const place=placeName(player.x,player.z,garden);
     if(place!==lastPlace){lastPlace=place;locationChanged(place);}
     let near=null;
-    if(inside(player.x,player.z))for(const a of world.art){
+    const inHall=inside(player.x,player.z);
+    for(const a of world.art){
+      if(inHall===a.outdoor||(player.x-a.c[0])*a.n[0]+(player.z-a.c[2])*a.n[2]<=0)continue;
       const dx=a.c[0]-player.x,dz=a.c[2]-player.z,d=Math.hypot(dx,dz);
       const facing=(dx*Math.sin(player.yaw)-dz*Math.cos(player.yaw))/Math.max(.01,d);
       if(d<4.45&&facing>.34&&(!near||d<near.d))near={a,d};
@@ -60,7 +64,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     const zone=Object.entries(gardenPlaces).find(([,g])=>Math.hypot(player.x-g.x,player.z-g.z)<6.2)?.[0];
     action=route.length?{type:'stop',label:'걷기 멈추기',icon:'stop'}:near?{type:'inspect',label:works.find(w=>w.id===near.a.id).title+' 감상',icon:'frame',id:near.a.id}:
       zone&&garden?.zones?.[zone]?.published?{type:'garden',label:garden.zones[zone].headline+' 보기',id:zone,icon:'frame'}:
-      inside(player.x,player.z)?{type:'next',label:selected?'다음 작품 위치로':'첫 작품 위치로',icon:'frame'}:{type:'walk',label:'전시실로 걸어가기',icon:'door'};
+      inHall&&works.length?{type:'next',label:selected?'다음 작품 위치로':'첫 작품 위치로',icon:'frame'}:inHall?{type:'map',label:'공간 안내',icon:'map'}:{type:'walk',label:'전시실로 걸어가기',icon:'door'};
     if(lastAction!==action.label){lastAction=action.label;actionChanged(action.label,action.icon);}
   }
   function origin(){
@@ -143,6 +147,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     if(moving){stride+=dt*9;dirty=true;}
     if(moving||!feet.grounded||Math.abs(beforeY-feet.y)>.001||Math.abs(angleDelta(player.yaw,networkYaw))>.003){room.moving(t);networkYaw=player.yaw;}
     room.tick(t);
+    if(!document.hidden)drawMap(player,t);
     const peers=room.peers(),jumpAge=t-jumpStart,waveAge=t-waveStart;
     const animate=moving||!feet.grounded||jumpAge<jumpDuration||waveAge<waveDuration||peers.some(p=>p.waveEnd>t||(p.jumpStart>0&&t-p.jumpStart<jumpDuration)||t-p.at<p.blend+20);
     if((dirty||animate||wasAnimated)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
@@ -175,6 +180,7 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
   }
   function act(){
     if(action.type==='stop'){route=[];dirty=true;}
+    else if(action.type==='map'){qs('.tour-tools [data-map]').click();}
     else if(action.type==='walk'){
       stand(false);
       if(matchMedia('(prefers-reduced-motion: reduce)').matches){go('hall');return;}

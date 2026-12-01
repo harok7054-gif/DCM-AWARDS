@@ -1,5 +1,5 @@
-import {makePresenceFeed} from './presence.js?rev=dcm3-20261201a';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm3-20261201a';
+import {makePresenceFeed} from './presence.js?rev=dcm4-20261201b';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm4-20261201b';
 const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);

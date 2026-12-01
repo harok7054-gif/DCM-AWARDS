@@ -1,10 +1,13 @@
-import {defaultContent} from './content-model.js?rev=dcm3-20261201a';
+import {exhibitPosition} from './placements.js?rev=dcm4-20261201b';
+import {bounds} from './layout.js?rev=dcm4-20261201b';
+import {makeMusicPlayer} from './music.js?rev=dcm4-20261201b';
+import {defaultContent} from './content-model.js?rev=dcm4-20261201b';
 const qs=(s)=>document.querySelector(s);
 // A previous homepage can outlive a deployment in a browser or intermediary cache.
-if(!qs('#refresh-edition')){
+if(!qs('#mini-panel')){
   const target=new URL(location.href);
-  if(target.searchParams.get('dcm_page')!=='dcm3-20261201a'){
-    target.searchParams.set('dcm_page','dcm3-20261201a');location.replace(target.href);
+  if(target.searchParams.get('dcm_page')!=='dcm4-20261201b'){
+    target.searchParams.set('dcm_page','dcm4-20261201b');location.replace(target.href);
   }
 }
 const many=(s)=>Array.from(document.querySelectorAll(s));
@@ -37,7 +40,8 @@ function icon(el,name){
 many('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 const artDialog=qs('#art-dialog'),mapDialog=qs('#map-dialog'),helpDialog=qs('#help-dialog');
 const tourPanel=qs('#tour'),page=qs('#page');let works=[],garden=null,contentVersion=-1,selected=0,filter='전체',tour=null,pending=null,turn=0,slide=0,noticeTimer;
-let ambient=null,noiseSource=null,soundEnabled=false;
+let ambient=null,noiseSource=null,soundEnabled=false,soundChoice=null,musicTitle='';
+const music=makeMusicPlayer(new Audio(),(on,title)=>{soundEnabled=on;musicTitle=title||'';displayAudio();},notice);
 function notice(msg){clearTimeout(noticeTimer);qs('#notice').textContent=msg;if(msg)noticeTimer=setTimeout(()=>qs('#notice').textContent='',3400);}
 async function audioPlay(){
   if(!ambient){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('audio');ambient=new C();}
@@ -48,9 +52,15 @@ async function audioPlay(){
     const node=ambient.createBufferSource(),low=ambient.createBiquadFilter(),gain=ambient.createGain();node.buffer=buffer;node.loop=true;low.type='lowpass';low.frequency.value=520;gain.gain.value=.35;node.connect(low);low.connect(gain);gain.connect(ambient.destination);node.start();noiseSource=node;
   }
 }
-function displayAudio(){many('.sound-switch').forEach(b=>{b.setAttribute('aria-pressed',String(soundEnabled));b.setAttribute('aria-label',soundEnabled?'환경음 끄기':'환경음 켜기');icon(b.querySelector('[data-icon]'),soundEnabled?'sound':'mute');if(b.querySelector('.sound-text'))b.querySelector('.sound-text').textContent=soundEnabled?'소리 켜짐':'소리 꺼짐';});}
+function displayAudio(){many('.sound-switch').forEach(b=>{b.setAttribute('aria-pressed',String(soundEnabled));const what=music.available()?'배경음악':'겨울 환경음';b.setAttribute('aria-label',what+(soundEnabled?' 끄기':' 켜기'));b.title=musicTitle?what+' · '+musicTitle:what;icon(b.querySelector('[data-icon]'),soundEnabled?'sound':'mute');if(b.querySelector('.sound-text'))b.querySelector('.sound-text').textContent=soundEnabled?'소리 켜짐':'소리 꺼짐';});}
 many('.sound-switch').forEach(b=>b.addEventListener('click',async()=>{
-  try{if(soundEnabled){soundEnabled=false;await ambient?.suspend();}else{await audioPlay();soundEnabled=true;}displayAudio();}catch{notice('이 브라우저에서 환경음을 시작할 수 없습니다.');}
+  try{
+    soundChoice=!soundEnabled;
+    if(soundEnabled){music.stop();await ambient?.suspend();soundEnabled=false;}
+    else if(music.available()){await music.start();}
+    else{await audioPlay();soundEnabled=true;}
+    displayAudio();
+  }catch{notice('소리를 재생할 수 없습니다. 다시 눌러 주세요.');}
 }));
 document.addEventListener('visibilitychange',()=>{if(soundEnabled&&ambient){if(document.hidden)ambient.suspend().catch(()=>{});else ambient.resume().catch(()=>{});}});
 function changeSlide(step){
@@ -67,8 +77,19 @@ async function exhibition(){
   try{const res=await fetch('/api/exhibit');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;}
   catch{const base=await fetch('/exhibition.json');if(!base.ok)throw Error('catalog');d=defaultContent(await base.json());}
   works=d.works;garden=d.garden;
+  if(d.music)music.setPlaylist(d.music);
+  const plan=qs('.plan-building'),select=qs('#map-work');select.replaceChildren();
+  for(const w of works){
+    const p=exhibitPosition(w);if(!p)continue;
+    select.add(new Option(w.title+' · '+p.label,w.id));
+    if(p.area==='hall'){
+      const pin=document.createElement('i');pin.className='plan-art current-pin';pin.title=w.title;
+      pin.style.left=((p.x-bounds.left)/(2*bounds.right)*100)+'%';pin.style.top=((p.z-bounds.back)/(2*bounds.front)*100)+'%';plan.append(pin);
+    }
+  }
+  qs('#map-work-form').hidden=!select.length;
   for(const b of many('[data-zone]'))b.textContent=garden.zones[b.dataset.zone].name;
-  qs('.collection-note').textContent=works.every(w=>w.sample)?'공간 시안을 위해 제작한 예시 작품입니다.':'DCM 어워즈 전시 작품을 만나보세요.';
+  qs('.collection-note').textContent=!works.length?'다음 전시를 준비하고 있습니다.':works.every(w=>w.sample)?'공간 시안을 위해 제작한 예시 작품입니다.':'DCM 어워즈 전시 작품을 만나보세요.';
   renderFilters();renderWorks();return d;
 }
 const exp=exhibition();
@@ -120,7 +141,7 @@ many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-h
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm3-20261201a'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm4-20261201b'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){
@@ -129,7 +150,7 @@ for(const button of many('.hero-actions [data-enter]')){
 }
 async function enter(place,workId=null){
   const opening=tourPanel.hidden,serial=++turn;
-  if(opening)returnFocus=document.activeElement;
+  if(opening){returnFocus=document.activeElement;if(soundChoice!==false&&music.available()&&!soundEnabled)void music.start();}
   many('dialog[open]').forEach(d=>d.close());tourPanel.hidden=false;page.inert=true;document.body.classList.add('touring');
   qs('#leave').focus({preventScroll:true});
   try{
@@ -138,12 +159,14 @@ async function enter(place,workId=null){
     }
     if(serial!==turn)return;
     qs('#walk-next').disabled=false;tour.start(place);if(workId)tour.workView(workId);
-  }catch(e){if(serial!==turn)return;leave();notice('3D 화면을 열 수 없습니다. 작품 도록에서 여섯 작품을 감상하실 수 있습니다.');console.error(e);}
+  }catch(e){if(serial!==turn)return;leave();notice('3D 화면을 열 수 없습니다. 작품 도록에서 작품을 감상하실 수 있습니다.');console.error(e);}
 }
-function leave(){turn++;tour?.stop();tourPanel.hidden=true;page.inert=false;document.body.classList.remove('touring');
+function leave(){if(music.available())music.stop();turn++;tour?.stop();tourPanel.hidden=true;page.inert=false;document.body.classList.remove('touring');
   if(returnFocus?.isConnected && !returnFocus.closest('dialog'))returnFocus.focus({preventScroll:true});
   else qs('.enter-main').focus({preventScroll:true});}
 many('[data-enter]').forEach(b=>b.addEventListener('click',()=>enter(b.dataset.enter)));
 qs('#leave').addEventListener('click',leave);qs('#walk-next').addEventListener('click',()=>tour?.act());
 qs('#art-view').addEventListener('click',()=>enter('hall',works[selected].id));
 qs('#art-dialog').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();qs('#art-next').click();}if(e.key==='ArrowLeft'){e.preventDefault();qs('#art-prev').click();}});
+
+qs('#map-work-form')?.addEventListener('submit',e=>{e.preventDefault();const id=qs('#map-work').value;if(id)enter('hall',id);});

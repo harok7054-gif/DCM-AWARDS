@@ -1,3 +1,4 @@
+import {createAdminConfig} from './set-admin.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -8,8 +9,9 @@ import {placeFeet,advanceWalker,beginJump} from '../web/motion.js';
 import {neighbors,motionSample,displayed,pollWait} from '../web/peer-link.js';
 import worker from '../dist/server/index.js';
 const dir=await mkdtemp(join(tmpdir(),'dcm-garden-test-')),db=await openDatabase();
-const owner='owner@example.test',env={DB:db,MEDIA:localMedia(dir),GALLERY_OWNER_EMAIL:owner};
-const base='https://gallery.test',signed={'oai-authenticated-user-id':'owner-test','oai-authenticated-user-email':owner,origin:base};
+const creds={id:'test-manager',password:crypto.randomUUID()};
+const adminAuth=JSON.stringify(createAdminConfig(creds.id,creds.password)),env={DB:db,MEDIA:localMedia(dir),GALLERY_ADMIN_AUTH:adminAuth};
+const base='https://gallery.test',signed={origin:base};
 async function call(path,method='GET',body,headers={}){
   const opts={method,headers};if(body!==undefined)opts.body=body instanceof Uint8Array?body:JSON.stringify(body);
   const res=await worker.fetch(new Request(base+path,opts),env);
@@ -46,7 +48,11 @@ try{
   assert.equal(pollWait({peers:1,walking:true,direct:0,hidden:false},90),70);
   assert.equal(pollWait({peers:1,walking:true,direct:0,hidden:false},700),65);
   assert.equal((await call('/api/admin/state')).status,401);
-  assert.equal((await call('/api/admin/state','GET',undefined,{...signed,'oai-authenticated-user-email':'guest@example.test'})).status,403);
+  assert.equal((await call('/api/admin/state','GET',undefined,{'oai-authenticated-user-id':'legacy','oai-authenticated-user-email':'owner@example.test'})).status,401);
+  assert.equal((await call('/api/admin/login','POST',{id:creds.id,password:'invalid'},signed)).status,401);
+  const authenticated=await call('/api/admin/login','POST',creds,signed);assert.equal(authenticated.status,200);
+  const header=authenticated.res.headers.get('set-cookie');for(const attr of ['HttpOnly','SameSite=Strict','Secure'])assert.ok(header.includes(attr));
+  signed.cookie=header.split(';')[0];
   const state=(await admin('state')).data;assert.equal(state.version,0);
   assert.equal((await call('/api/admin/content','PUT',{version:0,content:state.content},{...signed,origin:'https://other.example'})).status,403);
   const sample=await readFile(new URL('../web/assets/work-01.webp',import.meta.url));
@@ -98,14 +104,14 @@ try{
   assert.equal((await room('join')).data.slot,one.slot);
   assert.equal((await admin('state')).data.history.length,5);
   console.log('PASS authenticated content, ETag, drafts, two-editor conflicts, uploaded images, session lookup / mute / resume / disconnect, isolated negotiation');
-  const srv=makeServer(db,{ownerKey:'local-test-key',mediaDir:dir});await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));
+  const srv=makeServer(db,{adminAuth,mediaDir:dir});await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));
   try{
     const origin='http://127.0.0.1:'+srv.address().port;
-    const denied=await fetch(origin+'/api/admin/state',{headers:signed});assert.equal(denied.status,401);
-    const login=await fetch(origin+'/api/local/login',{method:'POST',headers:{origin},body:JSON.stringify({key:'local-test-key'})});
+    const denied=await fetch(origin+'/api/admin/state');assert.equal(denied.status,401);
+    const login=await fetch(origin+'/api/admin/login',{method:'POST',headers:{origin},body:JSON.stringify(creds)});
     assert.equal(login.status,200);
     const live=await fetch(origin+'/api/admin/state',{headers:{cookie:login.headers.get('set-cookie').split(';')[0]}});
     assert.equal((await live.json()).version,2);
   }finally{srv.close();}
-  console.log('PASS local owner login and server-side access checks');
+  console.log('PASS independent operator login over local HTTP and hosted-handler cookies');
 }finally{db.close();await rm(dir,{recursive:true,force:true});}

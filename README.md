@@ -33,6 +33,7 @@
 Node.js 24에서 검증했습니다. 이 버전은 추가 npm 패키지 없이 실행됩니다. 압축을 풀고 README가 있는 폴더에서 다음 명령을 실행합니다.
 
 ```sh
+node scripts/set-admin.mjs
 node server/local.mjs
 ```
 
@@ -43,6 +44,9 @@ node server/local.mjs
 | 파일 | 역할 |
 |---|---|
 | web/index.html, app.js, style.css, park-ui.css | 홈, 도록, 감상 창, 지도와 터치 조작 |
+| web/placements.js, minimap.js | 실내 16곳과 둘레길 12곳의 전시 좌표, 실시간 미니맵 |
+| web/music.js, server/audio.js | 관람 재생목록, 음원 검증·업로드와 구간 스트리밍 |
+| server/admin-auth.js, scripts/set-admin.mjs | 운영 로그인과 서버 세션, 자격 설정 |
 | web/layout.js | 미터 좌표, 건축과 지형 경계, 좌석, 보행 경로 |
 | web/world.js, park.js | 파빌리온·작품·산·계곡·다리·벤치·정자 형상 |
 | web/avatar.js, tour.js | 관절 자세, 손 인사, 점프, 어깨너머 시점과 1인칭 |
@@ -62,6 +66,28 @@ node server/local.mjs
 홈 하단의 **운영 관리** 또는 `/admin`에서 사이트 소유자 계정으로 로그인합니다. 작품 이미지·제목·설명, 뒤뜰 세 곳의 이름·조경·현장 안내, 접속자 채팅 정지·재개·접속 종료를 관리할 수 있습니다. **백업·이력**에서 현재 게시본을 JSON으로 백업하고 복원합니다. 별도 빌드 없이 게시됩니다. 운영 권한, 이미지 이전, 충돌 처리, 데이터 구조와 API는 `/guide`와 `web/guide.html`을 참고하세요.
 
 로컬 운영은 서버를 실행한 뒤 두 번째 터미널에서 `node server/local.mjs --admin-key`를 실행하고 `http://127.0.0.1:8000/admin`에 키를 입력합니다. 호스팅 운영은 플랫폼의 인증된 이메일과 런타임 비밀 설정 `GALLERY_OWNER_EMAIL`을 대조합니다. 설정값과 로컬 키는 소스 ZIP에 들어가지 않습니다.
+
+### 운영실과 배포 설정
+
+`/admin`에서 공유 운영 아이디와 비밀번호로 로그인합니다. 작품의 추가·이동·삭제는 **전시 작품**, 조경과 행사 안내는 **둘레길·공원**, 음원 업로드·순서·반복·음량은 **배경음악**에서 처리합니다. 편집을 마치면 **변경 게시**를 누르세요. 운영 절차와 이전 예제는 `/guide`에 있습니다.
+
+| 구성 | 운영 환경 | 로컬 환경 |
+|---|---|---|
+| 관람·운영 API | HTTPS Worker, 같은 사이트의 쿠키 | Node.js 22.16 이상 |
+| 게시본·운영 세션·방 상태 | D1 바인딩 `DB`, drizzle/ 순서 적용 | .room-data/gallery.sqlite3에 자동 마이그레이션 |
+| 작품·음원 | R2 바인딩 `MEDIA`, 내용 해시 키 | .room-data/media/ |
+| 운영 비밀 | 비밀 환경 변수 `GALLERY_ADMIN_AUTH` | .room-data/admin-auth.json 또는 같은 환경 변수 |
+
+**처음 설정하거나 비밀번호를 교체할 때.** `node scripts/set-admin.mjs`를 실행해 운영 아이디와 숨김 비밀번호를 입력합니다. 생성된 .room-data/admin-auth.json의 JSON 전체를 호스팅의 비밀 설정 GALLERY_ADMIN_AUTH로 전달하고 적용합니다. 서버에서 새 검증값을 사용하면 기존 세션은 무효가 됩니다. 서버 소유자만 비밀 설정을 취급합니다. 로컬은 설정 후 서버를 재시작합니다. 프록시 뒤에서 자체 호스팅하는 경우 GALLERY_PUBLIC_ORIGIN을 외부 HTTPS 원점(끝 슬래시 제외)으로 지정하고 애플리케이션은 내부 주소에 바인딩합니다. 잘못된 비밀번호를 반복 입력하면 같은 네트워크 주소에 10분 단위 제한이 적용됩니다.
+
+**배포 순서.** 리허설과 운영 환경에 DB, MEDIA, 비밀 설정을 각각 할당합니다. 저장소를 백업하고 drizzle/meta/_journal.json 순으로 새 마이그레이션을 적용합니다. Python 3과 Node.js로 아래 명령을 실행한 뒤 dist/server/index.js를 배포합니다. 관리형 배포에서는 호스팅이 마이그레이션을 적용합니다.
+
+```sh
+python3 scripts/build.py
+npm run verify
+```
+
+GET /api/health 가 200이고 release가 4인지 확인합니다. 시크릿 창에서 운영 로그인, 작품 게시·다른 창 반영, 미니맵 빠른 이동, 음악 재생과 206 응답을 점검합니다. 리허설에서는 최대 30명의 실제 PC/휴대폰이 서로 다른 망에서 참여합니다. 행사 기간에는 서버 오류율·D1 사용량·음원 전송량을 확인합니다. 코드는 마지막 정상 배포본으로 복구하고, 전시 내용은 백업 JSON과 해당 미디어를 복원한 뒤 게시합니다. JSON과 미디어 파일을 함께 백업·이전하는 CLI 예제는 /guide 의 **백업과 새 서버 이전**을 참조하세요.
 
 ### 데이터와 API
 

@@ -1,7 +1,7 @@
 // A small triangle rasterizer for browsers without WebGL. Camera and geometry are shared
 // with the GPU path. Perspective-correct UVs and a depth buffer preserve room occlusion.
-import {basis,dot,minus} from './world.js?rev=dcm3-20261201a';
-import {inside, bounds, scalePlan} from './layout.js?rev=dcm3-20261201a';
+import {basis,dot,minus} from './world.js?rev=dcm4-20261201b';
+import {inside, bounds, scalePlan} from './layout.js?rev=dcm4-20261201b';
 const FOCAL=1/Math.tan(59*Math.PI/360),NEAR=.065;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function mipChain(image){

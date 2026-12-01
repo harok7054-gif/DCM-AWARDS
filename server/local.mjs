@@ -1,11 +1,13 @@
 import http from 'node:http';
 import {Readable} from 'node:stream';
+import {createReadStream} from 'node:fs';
 import {readFile,stat,mkdir,writeFile,rename} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
-import {safeManagement,mediaMax} from './management.js';
+import {randomBytes} from 'node:crypto';
+import {safeManagement,mediaMax,contentMax} from './management.js';
+import {audioMax} from './audio.js';
 import {roomRequest} from './room.js';
 import {sourceZip,zipFilename} from '../scripts/source-zip.mjs';
 
@@ -37,38 +39,30 @@ export async function openDatabase(filename=':memory:'){
 const baseCatalog=JSON.parse(await readFile(resolve(web,'exhibition.json'),'utf8'));
 export function localMedia(dir){
   return {async head(k){const s=await stat(resolve(dir,k)).catch(()=>null);return s?{size:s.size}:null;},
-    async get(k){const b=await readFile(resolve(dir,k)).catch(()=>null);return b?{size:b.length,body:b}:null;},
+    async get(k,options){const path=resolve(dir,k),meta=await stat(path).catch(()=>null);if(!meta)return null;
+      const range=options?.range,stream=createReadStream(path,range?{start:range.offset,end:range.offset+range.length-1}:undefined);
+      return {size:meta.size,body:Readable.toWeb(stream)};},
     async put(k,bytes){await mkdir(dir,{recursive:true});const tmp=resolve(dir,'.'+randomBytes(10).toString('hex'));
       await writeFile(tmp,bytes);await rename(tmp,resolve(dir,k));}};
 }
-export function makeServer(db,{ownerKey='',mediaDir=resolve(root,'.room-data/media')}={}){
+export function makeServer(db,{adminAuth='',publicOrigin='',mediaDir=resolve(root,'.room-data/media')}={}){
   let archive;
-  const localSession=randomBytes(32).toString('hex'),media=localMedia(mediaDir);
-  const equal=(a,b)=>typeof a==='string'&&a.length===b.length&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+  const media=localMedia(mediaDir);
   return http.createServer(async (req,res)=>{
     try{
-      const origin='http://'+req.headers.host,url=new URL(req.url,origin);
+      const origin=publicOrigin||'http://'+req.headers.host,url=new URL(req.url,origin);
       if(url.pathname.startsWith('/api/')){
         const chunks=[];let len=0;
-        const limit=url.pathname==='/api/admin/media'?mediaMax:url.pathname==='/api/admin/content'?64000:16500;
+        const limit=url.pathname==='/api/admin/media'?mediaMax:url.pathname==='/api/admin/audio'?audioMax:url.pathname==='/api/admin/content'?contentMax:16500;
         for await(const chunk of req){len+=chunk.length;if(len>limit){res.writeHead(413);res.end();return;}chunks.push(chunk);}
-        const originalOrigin=req.headers.origin;
-        if(originalOrigin&&new URL(originalOrigin).host===url.host)url.protocol=new URL(originalOrigin).protocol;
         const body=Buffer.concat(chunks),headers=new Headers();
         for(const [key,value] of Object.entries(req.headers))if(value&&!key.startsWith('oai-'))headers.set(key,String(value));
-        if(url.pathname==='/api/local/login'&&req.method==='POST'){
-          let key;try{key=JSON.parse(body).key;}catch{}
-          if(!ownerKey||originalOrigin!==url.origin||!equal(key,ownerKey)){res.writeHead(403);res.end('{}');return;}
-          res.writeHead(200,{'set-cookie':'dcm_local_owner='+localSession+'; HttpOnly; SameSite=Strict; Path=/','cache-control':'no-store'});res.end('{}');return;
-        }
-        const admin=(req.headers.cookie||'').split(';').some(s=>s.trim()==='dcm_local_owner='+localSession);
-        if(admin){headers.set('oai-authenticated-user-id','local-owner');headers.set('oai-authenticated-user-email','operator@localhost');}
         const init={method:req.method,headers};if(!['GET','HEAD'].includes(req.method))init.body=body;
         const request=new Request(url,init);
-        const reply=url.pathname.startsWith('/api/room/')?await roomRequest(request,db):await safeManagement(request,{DB:db,MEDIA:media,GALLERY_OWNER_EMAIL:'operator@localhost'},baseCatalog);
-        const out=Object.fromEntries(reply.headers);if(url.pathname.startsWith('/api/admin/'))out['x-dcm-local']='1';
+        const reply=url.pathname.startsWith('/api/room/')?await roomRequest(request,db):await safeManagement(request,{DB:db,MEDIA:media,GALLERY_ADMIN_AUTH:adminAuth,LOCAL_CLIENT_IP:req.socket.remoteAddress},baseCatalog);
+        const out=Object.fromEntries(reply.headers);
         res.writeHead(reply.status,out);
-        if(url.pathname==='/api/room/stream'&&reply.ok){
+        if(reply.ok&&reply.body&&(url.pathname==='/api/room/stream'||url.pathname.startsWith('/api/audio/'))){
           res.flushHeaders();const source=Readable.fromWeb(reply.body);
           res.on('close',()=>source.destroy());source.on('error',()=>res.end());source.pipe(res);
         }else res.end(Buffer.from(await reply.arrayBuffer()));return;
@@ -93,10 +87,8 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   const host=flag('--host','--hostname','-H')||process.env.HOST||'127.0.0.1';
   const port=Number(flag('--port','-p')||process.env.PORT||8000);
   await mkdir(resolve(root,'.room-data'),{recursive:true});const db=await openDatabase(resolve(root,'.room-data/gallery.sqlite3'));
-  const keyPath=resolve(root,'.room-data/owner-key');
-  try{await writeFile(keyPath,randomBytes(24).toString('hex'),{flag:'wx',mode:0o600});}catch(e){if(e.code!=='EEXIST')throw e;}
-  const ownerKey=(await readFile(keyPath,'utf8')).trim();
-  if(process.argv.includes('--admin-key')){console.log(ownerKey);db.close();process.exit(0);}
-  makeServer(db,{ownerKey}).listen(port,host,()=>console.log('DCM gallery http://'+host+':'+port+'/'));
+  const configPath=resolve(root,'.room-data/admin-auth.json');
+  const adminAuth=process.env.GALLERY_ADMIN_AUTH||await readFile(configPath,'utf8').catch(e=>{if(e.code==='ENOENT')return '';throw e;});
+  if(!adminAuth)console.log('운영실 최초 설정은 node scripts/set-admin.mjs 로 진행하세요.');
+  makeServer(db,{adminAuth,publicOrigin:process.env.GALLERY_PUBLIC_ORIGIN||''}).listen(port,host,()=>console.log('DCM gallery http://'+host+':'+port+'/'));
 }
-

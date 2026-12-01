@@ -1,6 +1,7 @@
-import {scalePlan,inside} from './layout.js?rev=dcm3-20261201a';
-import {buildPark} from './park.js?rev=dcm3-20261201a';
-export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm3-20261201a';
+import {exhibitPosition} from './placements.js?rev=dcm4-20261201b';
+import {scalePlan,inside} from './layout.js?rev=dcm4-20261201b';
+import {buildPark} from './park.js?rev=dcm4-20261201b';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm4-20261201b';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];
@@ -110,10 +111,13 @@ export function makeWorld(works,garden={}) {
     if(f.v[1]===0)f.h*=scalePlan;
   }
   for(const w of works){
-    const normal=w.wall==='back'?Z:w.wall==='right'?NX:X;
-    const u=w.wall==='back'?X:w.wall==='right'?Z:NZ;
-    const c=w.wall==='back'?[w.offset,2.02,-5.93]:[w.wall==='right'?8.30:-8.30,2.02,w.offset];
-    c[0]*=scalePlan;c[2]*=scalePlan;
+    const p=exhibitPosition(w);if(!p)continue;
+    const outdoor=p.area==='trail',normal=[p.nx,0,p.nz],u=[p.nz,0,-p.nx],c=[p.x,outdoor?1.78:2.02,p.z];
+    const faceStart=faces.length;
+    if(outdoor){
+      for(const side of [-.83,.83])box([p.x+u[0]*side-normal[0]*.12,.68,p.z+u[2]*side-normal[2]*.12],.13,1.36,.13,'charcoal','544f44');
+      panel(c.map((n,i)=>n-normal[i]*.055),u,Y,2.24,2.24,'benchwood','c9bda7',[1,1],true);
+    }
     const pos=d=>c.map((n,i)=>n+normal[i]*d);
     panel(pos(.001),u,Y,2.22,2.22,'plain','7f6d54');
     panel(pos(.025),u,Y,2.16,2.16,'plain','b69a73');
@@ -124,11 +128,12 @@ export function makeWorld(works,garden={}) {
     materials[label]={label:w.no+'   '+w.title,en:w.en};
     const lc=shifted(c,u,1.05,Y,-1.26);
     panel(lc.map((n,i)=>n+normal[i]*.027),u,Y,.85,.235,label);
-    art.push({id:w.id,c:pos(.039),u,n:normal,width:2.22,
+    if(outdoor)for(const f of faces.slice(faceStart))f.outdoor=true;
+    art.push({outdoor,id:w.id,c:pos(.039),u,n:normal,width:2.22,
       view:{x:c[0]+normal[0]*3.65,z:c[2]+normal[2]*3.65,yaw:Math.atan2(-normal[0],normal[2]),pitch:.10}});
   }
   for(let i=0;i<faces.length;i++){
-    const f=faces[i];f.outdoor=i<buildingStart;f.radius=Math.max(...f.pts.map(p=>Math.hypot(p[0]-f.c[0],p[1]-f.c[1],p[2]-f.c[2])));
+    const f=faces[i];f.outdoor=!!f.outdoor||i<buildingStart;f.radius=Math.max(...f.pts.map(p=>Math.hypot(p[0]-f.c[0],p[1]-f.c[1],p[2]-f.c[2])));
   }
   return {faces,art,materials};
 }
@@ -137,11 +142,12 @@ export function basis(camera){
   return {r:[ca,0,sa],u:[-sa*sb,cb,ca*sb],f:[sa*cb,sb,-ca*cb],pos:[camera.x,camera.y??1.65,camera.z]};
 }
 export function pickArt(world,camera,dx,dy,aspect){
-  if(!inside(camera.x,camera.z))return null;
+  const interior=inside(camera.x,camera.z);
   const {r,u,f,pos}=basis(camera), k=Math.tan(Math.PI*59/360);
   const ray=f.map((v,i)=>v+r[i]*dx*k*aspect+u[i]*dy*k);
   let nearest=null,dist=13;
   for(const a of world.art){
+    if(interior===a.outdoor)continue;
     const denom=dot(ray,a.n);if(denom>=-.02)continue;
     const t=dot(minus(a.c,pos),a.n)/denom;if(t<=0||t>dist)continue;
     const d=minus(pos.map((v,i)=>v+ray[i]*t),a.c);
