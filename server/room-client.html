@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DCM · 로컬 방 통신 실습</title><style>body{font:16px/1.6 system-ui;color:#292c2a;background:#f3f0e9;max-width:720px;margin:5vh auto;padding:0 16px}canvas{width:100%;background:#fff;border:1px solid #a7a79b}button{font:inherit;padding:7px 15px;margin:3px}button:focus-visible{outline:2px solid #923b2d}#status{min-height:24px}</style>
+<h1>방 통신 실습</h1><p>이 페이지를 두 창에서 열고 방향키나 이동 버튼을 눌러 보세요. 평면도에서 본인은 주홍색, 같은 방 방문자는 남색으로 표시됩니다.</p>
+<p id="status" role="status">연결 중…</p><canvas width="700" height="420" aria-label="방문자 실시간 평면도"></canvas>
+<div><button data-dir="ArrowLeft">왼쪽</button><button data-dir="ArrowUp">앞으로</button><button data-dir="ArrowDown">뒤로</button><button data-dir="ArrowRight">오른쪽</button><button id="retry">다시 연결</button></div>
+<script type="module">
+const canvas=document.querySelector('canvas'),cx=canvas.getContext('2d'),status=document.querySelector('#status');
+const dirs={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowRight:[1,0],ArrowLeft:[-1,0]};
+let ws,self,room,seq=0,peers=new Map(),errorCode='';
+function draw(){
+  cx.clearRect(0,0,700,420);cx.fillStyle='#f0ede4';cx.fillRect(350-8.6*10,155-6.2*10,172,124);
+  cx.strokeStyle='#453e32';cx.lineWidth=2;cx.strokeRect(264,93,172,124);
+  cx.clearRect(329,215,42,4);cx.fillStyle='#9a7d63';cx.fillRect(330,150,40,9);
+  for(const [id,p] of peers){cx.beginPath();cx.fillStyle=id===self?'#ae4b2c':'#253c69';
+    cx.arc(350+p.x*10,155+p.z*10,5,0,Math.PI*2);cx.fill();cx.fillText(id.slice(-4),358+p.x*10,153+p.z*10);}
+  if(ws?.readyState===1&&room)status.textContent=room+' · 현재 '+peers.size+'명 · 내 번호 '+self.slice(-4);
+}
+function connect(){
+  if(ws){ws.onclose=ws.onmessage=null;ws.close();}
+  peers.clear();room=null;seq=0;errorCode='';status.textContent='연결 중…';draw();
+  const url=new URL('/api/v1/rooms/ws',location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';
+  const r=new URLSearchParams(location.search).get('room');if(r)url.searchParams.set('room',r);
+  ws=new WebSocket(url);ws.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.t==='snapshot'){self=m.self;room=m.room;peers=new Map(Object.entries(m.peers));}
+    if(m.t==='join'||m.t==='pose')peers.set(m.id,m.pose);
+    if(m.t==='leave')peers.delete(m.id);
+    if(m.t==='error')errorCode=m.code;
+    draw();
+  };ws.onclose=()=>{room=null;peers.clear();draw();status.textContent=errorCode==='ROOM_FULL'?'방이 가득 찼습니다.':'연결이 종료되었습니다.';};
+}
+function send(key){const d=dirs[key];if(d&&room&&ws.readyState===1)ws.send(JSON.stringify({t:'move',seq:++seq,dx:d[0],dz:d[1]}));}
+let held=null;
+window.addEventListener('keydown',e=>{if(dirs[e.key]){e.preventDefault();if(held!==e.key){held=e.key;send(held);}}});
+window.addEventListener('keyup',e=>{if(held===e.key)held=null;});window.addEventListener('blur',()=>held=null);
+for(const b of document.querySelectorAll('[data-dir]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held=b.dataset.dir;send(held);};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held=null;}
+setInterval(()=>{if(held)send(held);},100);document.querySelector('#retry').onclick=connect;connect();
+</script></html>

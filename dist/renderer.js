@@ -1,0 +1,86 @@
+import {basis} from './world.js';
+import {softwareRenderer} from './software.js';
+const FOCAL=1/Math.tan(59*Math.PI/360), NEAR=.065;
+const vertex=`
+attribute vec3 p;attribute vec2 uv;attribute vec3 tint;
+uniform vec3 eye;uniform vec3 rightDir;uniform vec3 upDir;uniform vec3 forwardDir;
+uniform vec2 lens;varying vec2 texCoord;varying vec3 color;varying float depth;
+void main(){vec3 d=p-eye;float z=dot(d,forwardDir);depth=z;texCoord=uv;color=tint;
+gl_Position=vec4(dot(d,rightDir)*lens.x,dot(d,upDir)*lens.y,1.00087*z-.13006,z);}`;
+const fragment=`
+precision mediump float;uniform sampler2D tex;varying vec2 texCoord;varying vec3 color;varying float depth;
+void main(){vec4 t=texture2D(tex,texCoord);if(t.a<.28)discard;
+vec3 lit=t.rgb*color;float mist=smoothstep(24.,106.,depth)*.70;
+gl_FragColor=vec4(mix(lit,vec3(.815,.854,.873),mist),1.);}`;
+const skyVertex='attribute vec2 p;varying float height;void main(){height=p.y;gl_Position=vec4(p,1.,1.);}';
+const skyFragment='precision mediump float;varying float height;uniform float horizon;void main(){float a=smoothstep(horizon-.08,horizon+1.4,height);gl_FragColor=vec4(mix(vec3(.884,.913,.924),vec3(.61,.757,.855),a),1.);}';
+function program(gl,vs,fs){
+  const shaders=[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]].map(([type,source])=>{
+    const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));return shader;
+  });
+  const p=gl.createProgram();shaders.forEach(s=>gl.attachShader(p,s));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));shaders.forEach(s=>gl.deleteShader(s));return p;
+}
+function labelTexture(t){
+  const c=document.createElement('canvas');c.width=512;c.height=128;const cx=c.getContext('2d');
+  if(t.sign){cx.fillStyle='#e1d6b9';cx.font='600 59px Georgia,serif';cx.fillText('DCM AWARDS',14,65);cx.font='19px sans-serif';cx.fillText('겨울 기획전   /   온라인 교회 미술관',16,101);return c;}
+  cx.fillStyle='#f5f1e4';cx.fillRect(0,0,512,128);cx.fillStyle='#393c37';cx.font='600 32px sans-serif';cx.fillText(t.label,17,56,477);
+  cx.fillStyle='#715b49';cx.font='italic 24px Georgia,serif';cx.fillText(t.en,18,94,471);return c;
+}
+async function imagesFor(materials){
+  const entries=await Promise.all(Object.entries(materials).map(async ([key,src])=>{
+    if(!src){const c=document.createElement('canvas');c.width=c.height=2;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,2,2);return [key,c];}
+    if(typeof src==='object')return [key,labelTexture(src)];
+    const img=new Image();img.src=src;await img.decode();return [key,img];
+  }));
+  return Object.fromEntries(entries);
+}
+function webglRenderer(gl,world,imgs){
+  const surface=program(gl,vertex,fragment),sky=program(gl,skyVertex,skyFragment);
+  const skyBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const skyP=gl.getAttribLocation(sky,'p'),horizon=gl.getUniformLocation(sky,'horizon');
+  const uniforms=Object.fromEntries(['eye','rightDir','upDir','forwardDir','lens','tex'].map(k=>[k,gl.getUniformLocation(surface,k)]));
+  const attrs=['p','uv','tint'].map(k=>gl.getAttribLocation(surface,k)),groups=new Map();
+  for(const face of world.faces){
+    if(!groups.has(face.mat))groups.set(face.mat,[]);
+    const data=groups.get(face.mat),[w,h]=face.rep, uv=[[0,0],[w,0],[w,h],[0,h]];
+    for(const i of [0,1,2,0,2,3])data.push(...face.pts[i],...uv[i],...face.tint);
+  }
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  const batches=[...groups].map(([mat,data])=>{
+    const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,imgs[mat]);
+    const repeat=['snow','charcoal','oak'].includes(mat);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,repeat?gl.REPEAT:gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.generateMipmap(gl.TEXTURE_2D);
+    return {buf,texture,count:data.length/8};
+  });
+  return (c,camera)=>{
+    gl.viewport(0,0,c.width,c.height);gl.clearColor(.83,.88,.91,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.DEPTH_TEST);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyP);gl.vertexAttribPointer(skyP,2,gl.FLOAT,false,0,0);gl.uniform1f(horizon,-Math.tan(camera.pitch)*FOCAL);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyP);
+    const b=basis(camera);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(surface);
+    gl.uniform3fv(uniforms.eye,b.pos);gl.uniform3fv(uniforms.rightDir,b.r);gl.uniform3fv(uniforms.upDir,b.u);gl.uniform3fv(uniforms.forwardDir,b.f);
+    gl.uniform2f(uniforms.lens,FOCAL*c.height/c.width,FOCAL);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(uniforms.tex,0);
+    attrs.forEach(a=>gl.enableVertexAttribArray(a));
+    for(const b of batches){
+      gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(attrs[1],2,gl.FLOAT,false,32,12);gl.vertexAttribPointer(attrs[2],3,gl.FLOAT,false,32,20);
+      gl.bindTexture(gl.TEXTURE_2D,b.texture);gl.drawArrays(gl.TRIANGLES,0,b.count);
+    }attrs.forEach(a=>gl.disableVertexAttribArray(a));
+  };
+}
+export async function makeRenderer(canvas,world){
+  const imgs=await imagesFor(world.materials);
+  let gl,draw;try{gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'low-power'});if(gl)draw=webglRenderer(gl,world,imgs);}catch(e){console.info('Switching renderer',e.message);}
+  if(!draw){
+    if(gl){const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;}
+    const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('canvas-unavailable');draw=softwareRenderer(ctx,world,imgs);
+  }
+  return {canvas,draw(camera){
+    const box=canvas.getBoundingClientRect();const factor=gl?Math.min(window.devicePixelRatio||1,1.65):Math.min(1.25,940/Math.max(box.width,box.height),window.devicePixelRatio||1);
+    const w=Math.max(1,Math.round(box.width*factor)),h=Math.max(1,Math.round(box.height*factor));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}draw(canvas,camera);
+  }};
+}
+

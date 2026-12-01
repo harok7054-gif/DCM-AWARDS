@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f6f2"><title>눈과 빛 사이 | DCM 어워즈 미술관</title>
+<meta name="description" content="눈 덮인 들판에 선 작은 미술관. 온라인 교회 DCM 어워즈의 겨울 전시 시안을 3D로 걸어 보세요.">
+<link rel="preload" as="image" href="assets/exterior.webp"><link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#collection">작품으로 바로가기</a>
+<div id="page"><header class="mast"><div class="mast-inner">
+<a class="identity" href="#top" aria-label="DCM 어워즈 미술관 홈"><span class="logo-box" aria-hidden="true"><i></i><b></b></span><span class="wordmark">DCM <em>AWARDS</em><small>온라인 교회 미술관</small></span></a>
+<nav aria-label="주 메뉴"><a href="#top" class="nav-item selected" id="nhome">전시 홈</a><a href="#collection" class="nav-item" id="nworks">작품 도록</a><button class="nav-item guide-nav" data-map>공간 안내</button></nav>
+<button class="sound-head sound-switch" aria-pressed="false" aria-label="환경음 켜기"><span data-icon="mute"></span><span class="sound-text">소리 꺼짐</span></button>
+</div></header>
+<main id="top"><section class="hero" aria-labelledby="hero-title" data-scene="outside">
+<div class="hero-image exterior"></div><div class="hero-image interior"></div><div class="hero-wash"></div>
+<div class="hero-inner"><div class="hero-copy"><div class="eyebrow hero-brow"><i></i>WINTER EXHIBITION</div>
+<h1 id="hero-title">눈과 빛 사이</h1><p class="hero-sub">DCM 어워즈 겨울 기획전</p>
+<p class="hero-desc">눈 덮인 들판의 작은 미술관.<br>따뜻한 빛을 따라 여섯 작품을 만나보세요.</p>
+<div class="hero-actions"><button class="btn-primary" data-enter="outside"><span data-icon="cube"></span>3D 전시 입장</button><a class="btn-ghost" href="#collection"><span data-icon="grid"></span>작품 도록</a></div></div>
+<div class="hero-foot"><div class="scene-legend"><span class="small-line"></span><span id="scene-num">01 / 02</span><span class="foot-divider"></span><span id="scene-name">미술관 외관</span></div>
+<div class="scene-controls"><button data-slide="-1" aria-label="이전 공간 시안"><span data-icon="left"></span></button><button data-slide="1" aria-label="다음 공간 시안"><span data-icon="right"></span></button></div></div>
+</div></section>
+<section class="collection" id="collection" aria-labelledby="collection-title">
+<div class="section-head"><div><div class="eyebrow"><i></i>THE COLLECTION</div><h2 id="collection-title">전시 작품 <span id="total-works">06</span></h2><p class="collection-note">공간 시안을 위해 제작한 예시 작품입니다.</p></div><div id="filters" class="filters" aria-label="작품 유형"></div></div>
+<div id="work-list" class="work-grid" aria-live="polite"></div></section>
+<footer><span>DCM AWARDS <em>/</em> 온라인 교회 미술관</span><div><button data-map>공간 안내</button><button data-help>관람 방법</button><a class="download-source" hidden href="downloads/DCM_Awards_Demo.zip" download>제작 자료</a></div></footer>
+</main></div>
+<section id="tour" class="tour" hidden aria-label="3D 전시장">
+<canvas id="viewport" tabindex="0" aria-label="3D 공간. 방향키 또는 W A S D로 이동, 드래그 또는 Q E로 회전합니다."></canvas>
+<div class="tour-top"><button id="leave" class="hud-btn"><span data-icon="exit"></span><span>전시 홈</span></button>
+<div class="tour-place"><b id="tour-location">설원</b><small>DCM AWARDS MUSEUM</small></div>
+<div class="tour-tools"><button data-map class="hud-btn" aria-label="공간 안내"><span data-icon="map"></span></button><button data-help class="hud-btn" aria-label="종합 조작 안내"><span data-icon="help"></span></button><button class="hud-btn sound-switch" aria-label="환경음 켜기" aria-pressed="false"><span data-icon="mute"></span></button></div></div>
+<div class="tour-center" aria-hidden="true"></div><div id="touch-pad" class="touch-pad" aria-label="이동 조작">
+<button data-move="w" aria-label="앞으로 이동">▲</button><button data-move="a" aria-label="왼쪽으로 이동">◀</button><button data-move="s" aria-label="뒤로 이동">▼</button><button data-move="d" aria-label="오른쪽으로 이동">▶</button></div>
+<div class="tour-bottom"><button class="walk-next" id="walk-next"><span data-icon="door"></span><span>입구로 걸어가기</span></button><div class="tour-hint"><span class="desktop-hint">WASD · 방향키 이동　/　드래그 시선</span><span class="mobile-hint">이동 버튼 · 화면을 밀어 둘러보기</span></div></div>
+</section>
+<dialog id="art-dialog" aria-labelledby="art-title"><div class="dialog-cap"><span class="dialog-brand">DCM <i>/</i> COLLECTION</span><button class="close" data-close aria-label="작품 닫기"><span data-icon="close"></span></button></div>
+<div class="art-layout"><div class="art-field"><img id="art-img" alt=""></div><div class="art-info"><div class="eyebrow"><i></i><span id="art-count"></span></div><h2 id="art-title"></h2><p id="art-en" lang="en"></p><dl class="art-meta"><dt>분류</dt><dd id="art-kind"></dd><dt>전시</dt><dd>DCM 어워즈 겨울 기획전</dd></dl><p id="art-desc"></p><p class="sample">AI로 제작한 시안 작품입니다.</p><button id="art-view" class="btn-primary"><span data-icon="cube"></span>전시장에서 보기</button><div class="art-pager"><button id="art-prev"><span data-icon="left"></span>이전 작품</button><button id="art-next">다음 작품<span data-icon="right"></span></button></div></div></div></dialog>
+<dialog id="map-dialog" class="small-dialog" aria-labelledby="map-title"><div class="dialog-cap"><span class="dialog-brand">DCM <i>/</i> MUSEUM</span><button class="close" data-close aria-label="공간 안내 닫기"><span data-icon="close"></span></button></div><div class="dialog-body"><div class="eyebrow"><i></i>FLOOR GUIDE</div><h2 id="map-title">공간 안내</h2><p>위치를 선택하면 3D 공간의 해당 지점으로 이동합니다.</p><div class="floorplan"><div class="plan-building"><i class="plan-art p1"></i><i class="plan-art p2"></i><i class="plan-art p3"></i><i class="plan-art p4"></i><i class="plan-art p5"></i><i class="plan-art p6"></i><i class="plan-bench"></i><button class="plan-pin" data-enter="hall">전시실</button></div><div class="plan-path"><button class="plan-pin" data-enter="door">미술관 입구</button></div><button class="plan-pin outside-pin" data-enter="outside">눈 들판</button></div><p class="plan-key"><i></i> 작품 위치 <span></span> 중앙 벤치</p></div></dialog>
+<dialog id="help-dialog" class="small-dialog" aria-labelledby="help-title"><div class="dialog-cap"><span class="dialog-brand">DCM <i>/</i> MUSEUM</span><button class="close" data-close aria-label="관람 방법 닫기"><span data-icon="close"></span></button></div><div class="dialog-body"><div class="eyebrow"><i></i>VISITOR GUIDE</div><h2 id="help-title">관람 방법</h2><dl class="help-list">
+<div><dt>이동</dt><dd>PC는 WASD 또는 방향키, 휴대폰은 화면 왼쪽의 이동 버튼을 누르세요.</dd></div><div><dt>시선</dt><dd>화면을 드래그하거나 손가락으로 미세요. 키보드 Q와 E로 좌우를 볼 수 있습니다.</dd></div><div><dt>작품</dt><dd>벽에 걸린 작품을 누르거나 가까이에서 감상 버튼을 선택하세요. 작품 도록에서도 모두 열어볼 수 있습니다.</dd></div><div><dt>빠른 이동</dt><dd>공간 안내에서 들판·입구·전시실을 고르세요. Esc를 누르면 열린 창을 닫거나 전시 홈으로 돌아갑니다.</dd></div></dl></div></dialog>
+<div id="notice" role="status"></div>
+<noscript><p>3D 관람과 작품 도록을 열려면 브라우저의 JavaScript를 켜 주세요.</p></noscript>
+</body></html>
