@@ -47,7 +47,7 @@ def main():
     defs+="const ZIP_PARTS="+json.dumps(parts,separators=(",",":"))+";\nconst ZIP_SIZE="+str(len(raw))+";\n"
     defs+="const BUNDLED_CATALOG="+(WEB/"exhibition.json").read_text()+";\n"
     code=[]
-    for src in ["web/layout.js","web/placements.js","web/content-model.js","server/presence.js","server/room.js","server/http-helpers.js","server/admin-auth.js","server/audio.js","server/management.js"]:
+    for src in ["web/layout.js","web/placements.js","web/content-model.js","server/http-helpers.js","server/capacity.js","server/presence.js","server/room.js","server/award-rules.js","server/voting-codes.js","server/awards.js","server/admin-auth.js","server/audio.js","server/management.js"]:
         code.append("\n".join(line.removeprefix("export ") for line in (ROOT/src).read_text().splitlines() if not line.startswith("import ")))
     code.append((ROOT/"server/hosting.js").read_text())
     (OUT/"server").mkdir(parents=True,exist_ok=True)

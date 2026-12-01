@@ -1,10 +1,11 @@
-import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm4-20261201c';
-import {cleanContent,maxTracks} from './content-model.js?rev=dcm4-20261201c';
+import {makeAwardAdmin} from './award-admin.js?rev=dcm5-20261201a';
+import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm5-20261201a';
+import {cleanContent,maxTracks} from './content-model.js?rev=dcm5-20261201a';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-if(!$('#operator-login')){
+if(!$('#award-desk')){
   const fresh=new URL(location.href);
-  if(fresh.searchParams.get('dcm_page')!=='dcm4-20261201c'){
-    fresh.searchParams.set('dcm_page','dcm4-20261201c');location.replace(fresh.href);
+  if(fresh.searchParams.get('dcm_page')!=='dcm5-20261201a'){
+    fresh.searchParams.set('dcm_page','dcm5-20261201a');location.replace(fresh.href);
   }
 }
 const status=msg=>{$('#operation').textContent=msg;};
@@ -27,6 +28,19 @@ function ask(title,copy){return new Promise(resolve=>{
   const d=$('#confirm');$('#confirm-title').textContent=title;$('#confirm-copy').textContent=copy;
   d.returnValue='cancel';d.addEventListener('close',()=>resolve(d.returnValue==='confirm'),{once:true});d.showModal();
 });}
+const awardManager=makeAwardAdmin({api,ask});
+let capacityRevision=null;
+async function loadCapacity(){
+  try{const c=await api('/api/admin/capacity');capacityRevision=c.revision;$('#room-capacity').value=c.capacity;}
+  catch(e){sayError(e);}
+}
+$('#capacity-form').onsubmit=async e=>{
+  e.preventDefault();if(capacityRevision===null)return;
+  const value=Number($('#room-capacity').value),button=$('#apply-capacity');button.disabled=true;
+  try{const saved=await api('/api/admin/capacity','PUT',{capacity:value,revision:capacityRevision});capacityRevision=saved.revision;
+    status('전시장 정원을 '+saved.capacity+'명으로 적용했습니다.');await drawPeople();}
+  catch(err){sayError(err);if(err.message==='conflict')await loadCapacity();}finally{button.disabled=false;}
+};
 const work=()=>content.works.find(w=>w.id===workId);
 const zone=()=>content.garden.zones[zoneId];
 const dirty=()=>!!content&&JSON.stringify(content)!==JSON.stringify(posted);
@@ -56,7 +70,7 @@ function drawZone(){
   $('#garden-file').value='';$('#zone-image-row').hidden=!z.image;if(z.image)$('#preview-zone').src=z.image;else $('#preview-zone').removeAttribute('src');
 }
 function drawHistory(){
-  const map={content:'전시·공원 게시',mute:'채팅 일시 정지',unmute:'채팅 재개',end:'접속 종료'};
+  const map={capacity:'전시장 정원 변경',award_draft:'투표 초안 저장',award_open:'투표 개시',award_close:'투표 마감',award_publish:'수상 발표',tickets:'투표권 발급',revoke:'미사용 투표권 중지',content:'전시·공원 게시',mute:'채팅 일시 정지',unmute:'채팅 재개',end:'접속 종료'};
   const list=$('#history');list.replaceChildren();for(const h of history){const li=document.createElement('li'),t=document.createElement('span');t.className='action-time';t.textContent=when(h.happened);li.append(t,document.createTextNode((map[h.action]||h.action)+' · '+h.detail));list.append(li);}
   if(!history.length){const li=document.createElement('li');li.textContent='아직 변경 이력이 없습니다.';list.append(li);}
 }
@@ -69,14 +83,14 @@ async function load(resume=false){
   try{
     const snap=await api('/api/admin/state');
     if(!catalog){const r=await fetch('/exhibition.json');if(!r.ok)throw Error('unavailable');catalog=await r.json();}
-    if(resume&&dirty()){
+    if(resume&&(dirty()||awardManager.dirty())){
       $('#gate').hidden=true;$('#desk').hidden=false;flags();
       status(snap.version===version?'다시 로그인했습니다. 편집을 계속하세요.':note.conflict);return;
     }
     posted=snap.content;content=structuredClone(posted);version=snap.version;updated=snap.updated;history=snap.history;
     if(!content.works.some(w=>w.id===workId))workId=content.works[0]?.id;
     $('#gate').hidden=true;$('#desk').hidden=false;drawWork();drawZone();drawMusic();drawHistory();flags();
-    if(tab==='visitors')void drawPeople();
+    const wanted=location.hash.slice(1);const target=all('[data-tab]').find(b=>b.dataset.tab===(wanted||tab));target?.click();
   }catch(e){
     showGate(e.message);
   }
@@ -89,13 +103,22 @@ $('#operator-login').addEventListener('submit',async e=>{
 $('#gate-retry').onclick=()=>load(true);
 $('#logout').onclick=async()=>{
   if(uploading||saving)return;
-  if(dirty()&&!await ask('로그아웃할까요?','게시하지 않은 변경이 닫힙니다.'))return;
-  try{await api('/api/admin/logout','POST',{});content=posted=null;location.replace('/admin');}catch(e){sayError(e);}
+  if((dirty()||awardManager.dirty())&&!await ask('로그아웃할까요?','게시하지 않은 변경이 닫힙니다.'))return;
+  try{await api('/api/admin/logout','POST',{});content=posted=null;awardManager.clear();location.replace('/admin');}catch(e){sayError(e);}
 };
-for(const b of all('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;for(const p of all('.pane'))p.hidden=p.id!==tab;for(const item of all('[data-tab]'))item.setAttribute('aria-pressed',String(item===b));if(tab!=='music')for(const a of all('#tracks audio'))a.pause();if(tab==='visitors')void drawPeople();if(tab==='backup')refreshHistory();};
+for(const b of all('[data-tab]'))b.onclick=()=>{
+  tab=b.dataset.tab;window.history.replaceState(null,'','#'+tab);
+  for(const p of all('.pane'))p.hidden=p.id!==tab;
+  for(const item of all('[data-tab]'))item.setAttribute('aria-pressed',String(item===b));
+  $('.publish').hidden=['awards','visitors'].includes(tab);
+  if(tab!=='music')for(const a of all('#tracks audio'))a.pause();
+  if(tab==='visitors'){void drawPeople();void loadCapacity();}
+  if(tab==='awards')awardManager.show();
+  if(tab==='backup')void refreshHistory();
+};
 function addWork(area){
   const p=availablePositions(content.works).find(item=>item.area===area);if(!p)return;
-  workId=makeId();content.works.push({id:workId,no:'',placement:p.id,title:'새 작품',en:'',kind:'사진',description:'',alt:'',image:'',sample:false});
+  workId=makeId();content.works.push({id:workId,no:'',placement:p.id,title:'새 작품',en:'',creator:'',kind:'사진',description:'',alt:'',image:'',sample:false});
   $('[data-tab="art"]').click();drawWork();flags();$('[data-work="title"]').select();status('제목과 이미지, 대체 텍스트를 입력한 뒤 게시하세요.');
 }
 function makeId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');}
@@ -142,7 +165,7 @@ const button=(label,fn,cls='')=>{const b=document.createElement('button');b.text
 async function drawPeople(){
   const serial=++peopleRequest;
   try{const r=await api('/api/admin/visitors');if(serial!==peopleRequest||tab!=='visitors')return;const list=$('#people');list.replaceChildren();
-    $('#people-count').textContent='접속 '+r.visitors.length+' / 30명 · '+when(r.now);
+    $('#people-count').textContent='접속 '+r.visitors.length+' / '+r.capacity+'명 · '+when(r.now);
     if(!r.visitors.length){list.textContent='현재 전시장에 접속한 관람객이 없습니다.';return;}
     for(const p of r.visitors){
       const row=document.createElement('div'),who=document.createElement('div'),small=document.createElement('small'),actions=document.createElement('div');
@@ -165,7 +188,7 @@ $('#import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
     content=restored;drawWork();drawZone();drawMusic();flags();status('백업을 불러왔습니다. 내용을 검토하고 변경 게시를 누르세요.');
   }catch(err){sayError(err);}
 };
-window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty()||awardManager.dirty()){e.preventDefault();e.returnValue='';}});
 void load();
 
 function drawMusic(){

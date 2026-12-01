@@ -1,5 +1,5 @@
-import {gardenPlaces} from './layout.js?rev=dcm4-20261201c';
-import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm4-20261201c';
+import {gardenPlaces} from './layout.js?rev=dcm5-20261201a';
+import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm5-20261201a';
 export const mediaURL=/^\/api\/media\/[a-f0-9]{64}$/;
 export const audioURL=/^\/api\/audio\/[a-f0-9]{64}\.(mp3|ogg|wav)$/;
 export const maxTracks=24;
@@ -27,6 +27,7 @@ export function cleanContent(input,catalog){
     if(!p||positions.has(p.id)||typeof w.image!=='string'||(!builtins.has(w.image)&&!mediaURL.test(w.image)))fail();
     positions.add(p.id);
     return {id,no:String(i+1).padStart(2,'0'),placement:p.id,title:field(w,'title',60,true),en:field(w,'en',90),kind:field(w,'kind',24,true),
+      creator:w.creator===undefined?'':field(w,'creator',60),
       description:field(w,'description',1200),alt:field(w,'alt',180,true),image:w.image,sample:flag(w.sample)};
   });
   const zones=Object.fromEntries(Object.keys(gardenPlaces).map(id=>{

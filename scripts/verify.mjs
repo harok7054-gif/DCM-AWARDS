@@ -36,10 +36,10 @@ try{
       for(let i=1;i<=n;i++)assert.ok(canWalk(prev.x+(dst.x-prev.x)*i/n,prev.z+(dst.z-prev.z)*i/n));prev=dst;}
   }
   console.log('PASS expanded floor, six accessible works, walkable park routes and bridge');
-  const users=await Promise.all(Array.from({length:31},()=>call('join',{place:'hall'})));
-  const visitors=users.filter(r=>r.status===201);assert.equal(visitors.length,30);assert.equal(new Set(visitors.map(v=>v.slot)).size,30);assert.equal(users.filter(r=>r.status===409&&r.error==='full').length,1);
+  const users=await Promise.all(Array.from({length:61},()=>call('join',{place:'hall'})));
+  const visitors=users.filter(r=>r.status===201);assert.equal(visitors.length,60);assert.equal(new Set(visitors.map(v=>v.slot)).size,60);assert.equal(users.filter(r=>r.status===409&&r.error==='full').length,1);
   const u=visitors[0],v=visitors[1];
-  const now=await call('sync',{},u.token);assert.equal(now.peers.length,30);assert.ok(now.peers.every(p=>!('token' in p)));
+  const now=await call('sync',{},u.token);assert.equal(now.peers.length,60);assert.ok(now.peers.every(p=>!('token' in p)));
   const poses=await Promise.all(visitors.map((s,i)=>call('sync',{pose:{x:-5+i%10,z:2+Math.floor(i/10),yaw:.15,walking:true,wave:i===0,jump:i===0}},s.token)));
   assert.ok(poses.every(p=>p.status===200));const remote=(await call('sync',{},v.token)).peers.find(p=>p.uid===u.uid);
   assert.ok(remote.wave>0&&remote.jump>0&&remote.walking);
@@ -73,12 +73,12 @@ try{
   assert.equal((await call('leave',{},u.token)).status,200);
   const replacement=await call('join');assert.equal(replacement.slot,u.slot);assert.notEqual(replacement.uid,u.uid);
   assert.equal((await call('sync',{},u.token)).status,401);
-  console.log('PASS 30 simultaneous admissions, 31st waits, presence, wave, jump, chat delivery/deduplication, seat exclusion and slot reuse');
+  console.log('PASS 60 simultaneous admissions, 61st waits, presence, wave, jump, chat delivery/deduplication, seat exclusion and slot reuse');
   for(const path of ['/','/tour.js','/assets/work-01.webp','/downloads/DCM_Awards_Demo.zip']){
     const request=new Request('https://gallery.local'+path),resp=await worker.fetch(request,env);assert.equal(resp.status,200);
     if(path.endsWith('.zip')){
       assert.equal(resp.headers.get('content-type'),'application/zip');
-      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v4.zip"/);
+      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v5.zip"/);
     }
     const expected=await file('web'+(path==='/'?'/index.html':path));const actual=Buffer.from(await resp.arrayBuffer());assert.deepEqual(createHash('sha256').update(actual).digest(),createHash('sha256').update(expected).digest());
     const head=await worker.fetch(new Request(request.url,{method:'HEAD'}),env);assert.equal(head.headers.get('content-length'),String(expected.length));assert.equal((await head.arrayBuffer()).byteLength,0);

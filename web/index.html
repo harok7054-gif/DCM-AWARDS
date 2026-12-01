@@ -4,14 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f6f2"><title>눈과 빛 사이 | DCM 어워즈 미술관</title>
 <meta name="description" content="눈 덮인 들판에 선 작은 미술관. 온라인 교회 DCM 어워즈의 겨울 전시 시안을 3D로 걸어 보세요.">
-<link rel="preload" as="image" href="assets/exterior.webp"><link rel="stylesheet" href="style.css?rev=dcm4-20261201c"><link rel="stylesheet" href="park-ui.css?rev=dcm4-20261201c">
-<script type="module" src="app.js?rev=dcm4-20261201c"></script>
-<link rel="stylesheet" href="/minimap.css?rev=dcm4-20261201c"></head>
+<link rel="preload" as="image" href="assets/exterior.webp"><link rel="stylesheet" href="style.css?rev=dcm5-20261201a"><link rel="stylesheet" href="park-ui.css?rev=dcm5-20261201a">
+<script type="module" src="app.js?rev=dcm5-20261201a"></script>
+<link rel="stylesheet" href="/minimap.css?rev=dcm5-20261201a"></head>
 <body>
 <a class="skip" href="#collection">작품으로 바로가기</a>
 <div id="page"><header class="mast"><div class="mast-inner">
 <a class="identity" href="#top" aria-label="DCM 어워즈 미술관 홈"><span class="logo-box" aria-hidden="true"><i></i><b></b></span><span class="wordmark">DCM <em>AWARDS</em><small>온라인 교회 미술관</small></span></a>
-<nav aria-label="주 메뉴"><a href="#top" class="nav-item selected" id="nhome">전시 홈</a><a href="#collection" class="nav-item" id="nworks">작품 도록</a><button class="nav-item guide-nav" data-map>공간 안내</button></nav>
+<nav aria-label="주 메뉴"><a href="#top" class="nav-item selected" id="nhome">전시 홈</a><a href="#collection" class="nav-item" id="nworks">작품 도록</a><a class="nav-item" id="nav-awards" href="/awards">투표·수상</a><button class="nav-item guide-nav" data-map>공간 안내</button></nav>
 <button class="sound-head sound-switch" aria-pressed="false" aria-label="소리 켜기"><span data-icon="mute"></span><span class="sound-text">소리 꺼짐</span></button>
 </div></header>
 <main id="top"><section class="hero" aria-labelledby="hero-title" data-scene="outside">
@@ -26,13 +26,13 @@
 <section class="collection" id="collection" aria-labelledby="collection-title">
 <div class="section-head"><div><div class="eyebrow"><i></i>THE COLLECTION</div><h2 id="collection-title">전시 작품 <span id="total-works">…</span></h2><p class="collection-note">공간 시안을 위해 제작한 예시 작품입니다.</p></div><div id="filters" class="filters" aria-label="작품 유형"></div></div>
 <div id="work-list" class="work-grid" aria-live="polite"></div></section>
-<footer><span>DCM AWARDS <em>/</em> 온라인 교회 미술관</span><div><button data-map>공간 안내</button><button data-help>관람 방법</button><a href="/admin">운영 관리</a><a class="download-source" href="/downloads/DCM_Awards_Demo.zip" download="DCM_Awards_Park_v4.zip">소스 ZIP 다운로드</a></div></footer>
+<footer><span>DCM AWARDS <em>/</em> 온라인 교회 미술관</span><div><button data-map>공간 안내</button><button data-help>관람 방법</button><a href="/awards">투표·수상</a><a href="/admin">운영 관리</a><a class="download-source" href="/downloads/DCM_Awards_Demo.zip" download="DCM_Awards_Park_v5.zip">소스 ZIP 다운로드</a></div></footer>
 </main></div>
 <section id="tour" class="tour" hidden aria-label="3D 전시장">
 <canvas id="viewport" tabindex="0" aria-label="3D 공간. WASD 또는 방향키로 이동, 드래그로 회전, V 시점 전환, G 인사, F 앉기, 스페이스바 점프, T 대화."></canvas>
 <div class="tour-top"><button id="leave" class="hud-btn"><span data-icon="exit"></span><span>전시 홈</span></button>
 <div class="tour-place"><b id="tour-location">전시실</b><small id="room-state" aria-live="polite">공유 공간 연결 중</small></div>
-<div class="tour-tools"><button data-map class="hud-btn" aria-label="공간 안내"><span data-icon="map"></span></button><button data-help class="hud-btn" aria-label="종합 조작 안내"><span data-icon="help"></span></button><button class="hud-btn sound-switch" aria-label="소리 켜기" aria-pressed="false"><span data-icon="mute"></span></button></div></div>
+<div class="tour-tools"><a class="hud-btn vote-hud" href="/awards" target="_blank" rel="noopener" aria-label="투표·수상 새 창으로 열기">투표</a><button data-map class="hud-btn" aria-label="공간 안내"><span data-icon="map"></span></button><button data-help class="hud-btn" aria-label="종합 조작 안내"><span data-icon="help"></span></button><button class="hud-btn sound-switch" aria-label="소리 켜기" aria-pressed="false"><span data-icon="mute"></span></button></div></div>
 <div class="tour-center" aria-hidden="true"></div><div id="touch-pad" class="touch-pad" aria-label="이동 조작">
 <button data-move="w" aria-label="앞으로 이동">▲</button><button data-move="a" aria-label="왼쪽으로 이동">◀</button><button data-move="s" aria-label="뒤로 이동">▼</button><button data-move="d" aria-label="오른쪽으로 이동">▶</button></div>
 <div class="tour-bottom"><button class="walk-next" id="walk-next"><span data-icon="frame"></span><span>첫 작품 위치로</span></button>

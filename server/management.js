@@ -1,3 +1,5 @@
+import {manageAwards,publicAwards} from './awards.js';
+import {roomConfiguration,capacitySQL} from './capacity.js';
 import {defaultContent,cleanContent,exhibitForVisitors,mediaURL} from '../web/content-model.js';
 import {placeName} from '../web/layout.js';
 import {managementJSON,managementError,limitedBytes} from './http-helpers.js';
@@ -15,9 +17,10 @@ export async function managementRequest(req,env,catalog){
     if(!readAdminConfig(env))return managementError('unavailable',503);
     const schema=db.prepare(`SELECT (SELECT id FROM gallery_content LIMIT 1) AS edition,
       (SELECT 1 FROM gallery_admin_sessions LIMIT 1) AS sessions,(SELECT 1 FROM gallery_login_limits LIMIT 1) AS limits,
-      (SELECT 1 FROM gallery_media_index LIMIT 1) AS media`);
+      (SELECT 1 FROM gallery_media_index LIMIT 1) AS media, (SELECT 1 FROM award_rounds LIMIT 1) AS awards,
+      (SELECT 1 FROM award_batches LIMIT 1) AS batches,(SELECT 1 FROM award_ballots LIMIT 1) AS ballots,(SELECT 1 FROM gallery_room_config LIMIT 1) AS room_config`);
     await Promise.all([schema.first(),env.MEDIA.head('gallery-readiness')]);
-    return managementJSON({status:'ok',release:4});
+    return managementJSON({status:'ok',release:5});
   }
   if(path.startsWith('/api/audio/'))return serveAudio(req,env,path);
   if(mediaURL.test(path)){
@@ -32,8 +35,11 @@ export async function managementRequest(req,env,catalog){
     if(req.headers.get('if-none-match')===etag)return new Response(null,{status:304,headers});
     return managementJSON({version:snap.version,...exhibitForVisitors(snap.content)},200,headers);
   }
+  if(path==='/api/awards'||path.startsWith('/api/awards/'))return publicAwards(req,db,path);
   if(!path.startsWith('/api/admin/'))return managementError('missing',404);
   const denial=await adminAccess(req,env,path);if(denial)return denial;
+  if(path==='/api/admin/awards'||path.startsWith('/api/admin/awards/'))return manageAwards(req,db,path,()=>currentRecord(db,catalog));
+  if(path==='/api/admin/capacity')return roomConfiguration(req,db);
   if(path==='/api/admin/audio'&&method==='POST')return uploadAudio(req,env);
   const now=Date.now(),cut=now-65000,stmt=(sql,...a)=>db.prepare(sql).bind(...a);
   if(path==='/api/admin/state'&&method==='GET'){
@@ -83,8 +89,8 @@ export async function managementRequest(req,env,catalog){
     await env.MEDIA.put(key,b,{httpMetadata:{contentType:'image/webp'}});await stmt('INSERT OR IGNORE INTO gallery_media_index(url) VALUES(?)','/api/media/'+key).run();return managementJSON({image:'/api/media/'+key},201);
   }
   if(path==='/api/admin/visitors'&&method==='GET'){
-    const [visitors,snap]=await Promise.all([stmt('SELECT uid,slot,x,z,posture,muted,seen FROM gallery_visitors WHERE seen>? ORDER BY slot',cut).all(),currentRecord(db,catalog)]);
-    return managementJSON({now,visitors:visitors.results.map(v=>({uid:v.uid,slot:v.slot,place:placeName(v.x,v.z,snap.content.garden),muted:!!v.muted,seen:v.seen}))});
+    const [visitors,snap,room]=await Promise.all([stmt('SELECT uid,slot,x,z,posture,muted,seen FROM gallery_visitors WHERE seen>? ORDER BY slot',cut).all(),currentRecord(db,catalog),db.prepare('SELECT '+capacitySQL+' AS capacity').first()]);
+    return managementJSON({now,capacity:room.capacity,visitors:visitors.results.map(v=>({uid:v.uid,slot:v.slot,place:placeName(v.x,v.z,snap.content.garden),muted:!!v.muted,seen:v.seen}))});
   }
   if(path.startsWith('/api/admin/visitors/')&&method==='POST'){
     const uid=path.slice('/api/admin/visitors/'.length),b=JSON.parse(new TextDecoder().decode(await limitedBytes(req,1000)));
@@ -99,5 +105,5 @@ export async function managementRequest(req,env,catalog){
 }
 export async function safeManagement(req,env,catalog){
   try{return await managementRequest(req,env,catalog);}
-  catch(e){if(e instanceof SyntaxError||e.message==='invalid_content')return managementError('invalid_content',400);if(e.message==='too_large')return managementError('too_large',413);return managementError('unavailable',503);}
+  catch(e){if(e.awardStatus)return managementError(e.message,e.awardStatus);if(e instanceof SyntaxError||e.message==='invalid_content')return managementError('invalid_content',400);if(e.message==='too_large')return managementError('too_large',413);return managementError('unavailable',503);}
 }

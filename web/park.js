@@ -1,4 +1,4 @@
-import {benches,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm4-20261201c';
+import {benches,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm5-20261201a';
 const X=[1,0,0],Y=[0,1,0],NZ=[0,0,-1];
 const hex=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
 export function buildPark(faces,panel,box,materials,garden={}){

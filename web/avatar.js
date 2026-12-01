@@ -58,14 +58,14 @@ function model(faces,a,distant=false){
   }
 }
 export function avatarFaces(actors,camera){
-  const out=[];
+  const out=[],detailDistance=actors.length>45?6:12;
   for(const actor of actors){
     const dx=actor.x-camera.x,dz=actor.z-camera.z,dist=Math.hypot(dx,dz);
     if(dist>45||dx*Math.sin(camera.yaw)-dz*Math.cos(camera.yaw)<-1.2)continue;
     // A small ground contact patch is cheaper than a shadow map.
     const x=actor.x,z=actor.z,r=actor.sitting?.35:.25,y=actor.ground+.010;
     out.push(makeFace([[x-r,y,z-.14],[x+r,y,z-.14],[x+r*.78,y,z+.18],[x-r*.78,y,z+.18]],rgb('99998c',1)));
-    model(out,actor,dist>12);
+    model(out,actor,dist>detailDistance);
   }
   return out;
 }

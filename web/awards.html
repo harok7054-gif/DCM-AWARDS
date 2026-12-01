@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>관람객 투표와 수상작 | DCM 어워즈 미술관</title>
+<link rel="stylesheet" href="/operator.css?rev=dcm5-20261201a"><link rel="stylesheet" href="/awards.css?rev=dcm5-20261201a"><script type="module" src="/awards.js?rev=dcm5-20261201a"></script></head>
+<body><header class="mast"><a class="brand" href="/"><span class="museum-mark" aria-hidden="true"></span>DCM <em>AWARDS</em></a><nav><a href="/#collection">작품 도록</a><a href="/">미술관 홈</a></nav></header>
+<main class="awards-shell"><header class="awards-hero"><div><p class="kicker">DCM 어워즈 미술관</p><h1>관람객 투표와 수상작</h1><p>마음에 남은 작품에 투표하고, 공식 발표에서 수상작을 만나보세요.</p></div></header>
+<nav class="award-tabs" aria-label="투표 메뉴"><button id="ballot-tab" aria-pressed="true">투표 참여</button><button id="result-tab" aria-pressed="false">수상 발표</button></nav>
+<div class="round-tools"><label id="round-picker" hidden>회차 선택<select id="public-round"></select></label><button id="award-refresh">새로고침</button></div>
+<p id="vote-status" role="status" aria-live="polite"></p><section id="award-content" aria-live="off"></section>
+</main><footer class="awards-foot"><a href="/">미술관 돌아가기</a><a href="/admin#awards">운영 관리</a></footer>
+<dialog id="vote-confirm"><form method="dialog"><h2>이 작품에 투표할까요?</h2><p id="vote-confirm-copy"></p><p>제출한 표는 변경할 수 없습니다.</p><div class="dialog-actions"><button value="cancel" autofocus>다시 선택</button><button value="send" class="primary">투표 확정</button></div></form></dialog></body></html>

@@ -144,3 +144,18 @@ export function routeTo(x,z,target){
   return [];
 }
 
+
+// Fill a compact grid around the selected entrance, keeping the party on its chosen side of the walls.
+export function arrivalSpot(origin,slot){
+  if(slot<=1)return origin;
+  const room=inside(origin.x,origin.z);let count=1;
+  for(let ring=1;ring<=16;ring++){
+    for(let row=-ring;row<=ring;row++)for(let column=-ring;column<=ring;column++){
+      if(Math.max(Math.abs(row),Math.abs(column))!==ring)continue;
+      const x=origin.x+column*.84,z=origin.z+row*.82;
+      if(inside(x,z)!==room||!canWalk(x,z))continue;
+      if(++count===slot)return {x,z};
+    }
+  }
+  return origin;
+}

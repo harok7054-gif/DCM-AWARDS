@@ -1,5 +1,5 @@
-import {makePresenceFeed} from './presence.js?rev=dcm4-20261201c';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm4-20261201c';
+import {makePresenceFeed} from './presence.js?rev=dcm5-20261201a';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm5-20261201a';
 const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);
@@ -25,11 +25,11 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
     if(!diff)return old;
     changed();return motionSample({...p,fastAt:0,waveEnd:p.wave?t+1300-(clock-p.wave):0,jumpStart:p.jump?t-(clock-p.jump):0},old,t,false);
   }
-  let latestFeed=0;
+  let latestFeed=0,lastPacket=0,lastRoster=0,capacity=60,waitCount=0;
   const feed=makePresenceFeed(data=>{
     if(!running||closed||!Array.isArray(data.changes)||!Array.isArray(data.gone))return;
     if(data.messages?.length)addMessages(data.messages,mode!=='live');
-    latestFeed=data.now;const t=performance.now(),touched=new Set();
+    latestFeed=data.now;lastPacket=performance.now();const t=lastPacket,touched=new Set();
     for(const p of data.changes){touched.add(p.uid);peerMap.set(p.uid,serverPeer(p,peerMap.get(p.uid),t,data.now));}
     const removed=data.full?[...peerMap.keys()].filter(id=>!touched.has(id)):data.gone;
     for(const id of removed)if(peerMap.delete(id))changed();
@@ -42,14 +42,14 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
   }
   function setMode(value,count){
     mode=value;const name=credentials?guestName(credentials.slot):'';
-    roomState.textContent=value==='live'?'함께 관람 '+count+' / 30':value==='full'?'30 / 30 · 대기 중':value==='joining'?'공유 공간 연결 중':value==='retry'?'재연결 중':value==='removed'?'운영자가 접속을 종료했습니다':'개인 관람';
-    chatState.textContent=value==='live'?name+' · 접속 '+count+'명':value==='full'?'30명이 관람 중입니다. 빈자리가 생기면 연결합니다.':value==='joining'?'전시장에 연결하고 있습니다.':'대화 연결을 기다리고 있습니다.';
+    roomState.textContent=value==='live'?'함께 관람 '+count+' / '+capacity:value==='full'?waitCount+' / '+capacity+' · 대기 중':value==='joining'?'공유 공간 연결 중':value==='retry'?'재연결 중':value==='removed'?'운영자가 접속을 종료했습니다':'개인 관람';
+    chatState.textContent=value==='live'?name+' · 접속 '+count+'명':value==='full'?waitCount+'명이 관람 중입니다. 빈자리가 생기면 연결합니다.':value==='joining'?'전시장에 연결하고 있습니다.':'대화 연결을 기다리고 있습니다.';
     telemetry();send.disabled=mode!=='live'||sending||!input.value.trim();
   }
   async function api(name,payload={},token=credentials?.token){
     const resp=await fetch('/api/room/'+name,{method:'POST',headers:{'content-type':'application/json',...(token?{'X-Gallery-Token':token}:{})},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(15000)});
     let data;try{data=await resp.json();}catch{throw Error('unavailable');}
-    if(!resp.ok)throw Error(data.error||'unavailable');return data;
+    if(!resp.ok){if(data.error==='full'){capacity=data.capacity||capacity;waitCount=data.occupied||capacity;}throw Error(data.error||'unavailable');}return data;
   }
   function displayMessages(){
     const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<45;
@@ -79,7 +79,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
       if(!credentials){
         const reply=await api('join',{place,direct:fast.enabled()},null);
         if(generation!==epoch){void api('leave',{},reply.token).catch(()=>{});return;}
-        credentials=reply;lastPose='';ackRevision=0;flagDirect=fast.enabled();signalCursor=0;lastHeartbeat=0;
+        credentials=reply;capacity=reply.capacity||capacity;lastRoster=0;lastPose='';ackRevision=0;flagDirect=fast.enabled();signalCursor=0;lastHeartbeat=0;
         if(desiredPosture?.kind==='stand'){desiredPosture=null;postureRevision=0;}
         admitted(reply.slot);changed();
       }
@@ -88,7 +88,8 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
       const currentWave=wave,currentJump=jump;
       const enabled=fast.enabled(),heartbeat=performance.now()-lastHeartbeat>9000;
       const sent=performance.now();
-      const data=await api('sync',{after,postureRevision,heartbeat,wantSignals:enabled,afterSignal:signalCursor,...(flagDirect!==enabled?{direct:enabled}:{}),...(intent?{postureChange:intent}:{}),
+      const compact=feed.active&&lastPacket>0&&sent-lastPacket<1800&&lastRoster>0&&sent-lastRoster<2400&&!intent;
+      const data=await api('sync',{after,postureRevision,heartbeat,compact,wantSignals:enabled&&!compact,afterSignal:signalCursor,...(flagDirect!==enabled?{direct:enabled}:{}),...(intent?{postureChange:intent}:{}),
         ...(sendPose?{pose:{...pose,wave:Boolean(wave),jump:Boolean(jump)}}:{})});
       if(generation!==epoch)return;
       serverRTT=Math.round(performance.now()-sent);lastContact=performance.now();flagDirect=enabled;if(sendPose||heartbeat)lastHeartbeat=lastContact;
@@ -98,6 +99,8 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
         if(intent.kind==='sit')seated(data.posture);
       }
       const now=performance.now();
+      if(data.compact){setMode('live',peerMap.size+1);return;}
+      lastRoster=now;capacity=data.capacity||capacity;
       if(!feed.active||data.now>=latestFeed){
         const next=new Map();for(const p of data.peers){
           if(p.uid!==credentials.uid)next.set(p.uid,serverPeer(p,peerMap.get(p.uid),now,data.now));
@@ -128,7 +131,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,resetInput
   }
   function stop(){
     const old=credentials;epoch++;running=false;busy=false;clearTimeout(timer);credentials=null;
-    fast.reset();feed.stop();latestFeed=motionUntil=0;closed=false;signalCursor=lastContact=lastHeartbeat=serverRTT=0;flagDirect=null;peerMap.clear();desiredPosture=null;postureRevision=ackRevision=0;wake=false;wave=jump=0;lastPose='';after=unread=0;messages.clear();input.value='';sending=false;
+    fast.reset();feed.stop();latestFeed=lastPacket=lastRoster=motionUntil=0;closed=false;signalCursor=lastContact=lastHeartbeat=serverRTT=0;flagDirect=null;peerMap.clear();desiredPosture=null;postureRevision=ackRevision=0;wake=false;wave=jump=0;lastPose='';after=unread=0;messages.clear();input.value='';sending=false;
     if(dialog.open)dialog.close();badge.hidden=true;$('#chat-error').textContent='';setMode('off',0);
     if(old){const url='/api/room/leave',data=JSON.stringify({token:old.token});
       if(!navigator.sendBeacon?.(url,new Blob([data],{type:'application/json'})))fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:data,keepalive:true}).catch(()=>{});

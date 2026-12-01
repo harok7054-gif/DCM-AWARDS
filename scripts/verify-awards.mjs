@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openDatabase,localMedia} from '../server/local.mjs';
+import {createAdminConfig} from './set-admin.mjs';
+import {arrivalSpot,viewpoints,canWalk,inside} from '../web/layout.js';
+import worker from '../dist/server/index.js';
+const d=await mkdtemp(join(tmpdir(),'gallery-awards-')),file=join(d,'db.sqlite3'),origin='https://museum.test';
+let db=await openDatabase(file),cookie='';
+const login={id:'event-test',password:crypto.randomUUID()},env={DB:db,MEDIA:localMedia(join(d,'media')),GALLERY_ADMIN_AUTH:JSON.stringify(createAdminConfig(login.id,login.password))};
+const key=()=>crypto.randomUUID().replaceAll('-','');
+async function call(path,method='GET',body,admin=false,extra={}){
+  const headers={origin,...(admin?{cookie}:{}),...extra};
+  const res=await worker.fetch(new Request(origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),env);
+  const data=await res.json();return {status:res.status,data,headers:res.headers};
+}
+const op=(path,method='GET',body)=>call('/api/admin/'+path,method,body,true);
+const room=(name,body={},token)=>call('/api/room/'+name,'POST',body,false,token?{'X-Gallery-Token':token}:{});
+const page=(id)=>call('/api/awards'+(id?'/'+id:''));
+const cast=(id,code,choices)=>call('/api/awards/'+id+'/vote','POST',{code,choices});
+const act=(id,action,revision,m={})=>op('awards/'+id+'/'+action,'POST',{revision,...m});
+try{
+  const auth=await call('/api/admin/login','POST',login);assert.equal(auth.status,200);cookie=auth.headers.get('set-cookie').split(';')[0];
+  assert.equal((await call('/api/admin/awards')).status,401);assert.equal((await page()).data.rounds.length,0);
+  const starting=(await op('state')).data;starting.content.works[0].creator='시험 출품팀';
+  assert.equal((await op('content','PUT',{version:starting.version,content:starting.content})).status,200);
+  const source=(await call('/api/exhibit')).data;assert.equal(source.works[0].creator,'시험 출품팀');
+  const ids=source.works.slice(0,3).map(w=>w.id),rid=key();
+  const draft={title:'테스트 관람객상',revision:0,candidates:ids,closes:Date.now()+3600000,picks:2,places:1,tieRule:'joint',catalogVersion:source.version};
+  let draftReply=await op('awards/'+rid,'PUT',draft);assert.equal(draftReply.status,200);
+  assert.equal((await page(rid)).status,404);assert.equal((await page()).data.rounds.length,0);
+  const stale=await op('awards/'+rid,'PUT',{...draft,title:'오래된 저장'});assert.equal(stale.status,409);
+  const batchId=key(),issued=await op('awards/'+rid+'/batches','POST',{id:batchId,quantity:6});
+  assert.equal(issued.status,201);const codes=issued.data.codes;assert.equal(new Set(codes).size,6);
+  assert.deepEqual((await op('awards/'+rid+'/batches','POST',{id:batchId,quantity:6})).data.codes,codes);
+  assert.deepEqual((await op('awards/'+rid+'/batches/'+batchId)).data.codes,codes);
+  assert.equal((await cast(rid,codes[0],[ids[0]])).status,404);
+  assert.equal((await act(rid,'open',1)).status,200);
+  assert.equal((await op('awards/'+rid,'PUT',{...draft,revision:2})).status,409);
+  const publicOpen=(await page(rid)).data;assert.equal(publicOpen.phase,'open');
+  for(const name of ['tally','result','batches','seed','winners'])assert.ok(!(name in publicOpen));
+  const batchPath='/api/admin/awards/'+rid+'/batches/'+batchId;assert.equal((await call(batchPath)).status,401);
+  assert.equal((await call('/api/awards/'+rid+'/vote','POST',{code:codes[0],choices:[ids[0]]},false,{origin:'https://elsewhere.test'})).status,403);
+  for(const choices of [[],[ids[0],ids[0]],[...ids],['none']])assert.equal((await cast(rid,codes[0],choices)).status,400);
+  assert.equal((await cast(rid,'not-a-ticket',[ids[0]])).status,403);
+  const changedCode=(codes[0].at(-1)==='0'?'1':'0');assert.equal((await cast(rid,codes[0].slice(0,-1)+changedCode,[ids[0]])).status,403);
+  const concurrent=await Promise.all(Array.from({length:8},()=>cast(rid,codes[0].toLowerCase().replaceAll('-',''),[ids[0],ids[1]])));
+  assert.equal(concurrent.filter(x=>x.status===201).length,1);assert.equal(new Set(concurrent.map(x=>x.data.receipt)).size,1);
+  assert.equal((await cast(rid,codes[0],[ids[1],ids[0]])).status,200);assert.equal((await cast(rid,codes[0],[ids[2]])).status,409);
+  assert.equal((await op('awards/'+rid+'/batches/'+batchId+'/revoke','POST',{})).status,200);
+  assert.equal((await cast(rid,codes[1],[ids[1]])).status,403);
+  assert.equal((await cast(rid,codes[0],[ids[1],ids[0]])).status,200);
+  const adminState=(await op('state')).data;const before=source.works[0].title;adminState.content.works[0].title='교체 후 새 이름';adminState.content.works[0].creator='교체 후 팀';
+  assert.equal((await op('content','PUT',{version:adminState.version,content:adminState.content})).status,200);
+  assert.equal((await page(rid)).data.candidates[0].title,before,'snapshot');
+  assert.equal((await page(rid)).data.candidates[0].creator,'시험 출품팀','credited winner frozen at opening');
+  let closed=await act(rid,'close',2);assert.equal(closed.status,200);assert.equal(closed.data.tally.ballots,1);
+  assert.equal((await page(rid)).data.result,undefined);assert.equal((await act(rid,'publish',3)).status,200);
+  const official=(await page(rid)).data.result;assert.equal(official.marks,2);assert.deepEqual(official.winners.sort(),ids.slice(0,2).sort());
+  assert.equal((await act(rid,'publish',3)).status,409);
+  console.log('PASS draft privacy, authenticated operations, immutable candidates, parallel duplicate submission and repeat receipt, ticket revocation, joint awards');
+
+  const second=key(),draft2={...draft,catalogVersion:adminState.version+1,picks:1,tieRule:'jury',places:2};
+  assert.equal((await op('awards/'+second,'PUT',draft2)).status,200);await act(second,'open',1);
+  const tickets=(await op('awards/'+second+'/batches','POST',{id:key(),quantity:10})).data.codes;
+  const conflict=await Promise.all([cast(second,tickets[0],[ids[0]]),cast(second,tickets[0],[ids[1]])]);
+  assert.deepEqual(conflict.map(r=>r.status).sort(),[201,409]);const won=conflict[0].status===201?ids[0]:ids[1],runners=ids.filter(id=>id!==won);
+  await cast(second,tickets[1],[won]);await cast(second,tickets[2],[runners[0]]);await cast(second,tickets[3],[runners[1]]);
+  await db.prepare('UPDATE award_rounds SET closes=? WHERE id=?').bind(Date.now()-1000,second).run();
+  assert.equal((await page(second)).data.phase,'closed');assert.equal((await cast(second,tickets[4],[won])).status,409);
+  assert.equal((await op('awards/'+second+'/batches','POST',{id:key(),quantity:1})).status,409);
+  const beforePublish=(await op('awards/'+second)).data;assert.equal(beforePublish.tally.tieSeats,1);
+  assert.equal((await act(second,'publish',2)).status,400);
+  assert.equal((await act(second,'publish',2,{tieWinners:[won],reason:'test'})).status,400);
+  const decision={tieWinners:[runners[0]],reason:'동점 작품의 전시 주제 표현을 심사했습니다.'};
+  const judges=await Promise.all([act(second,'publish',2,decision),act(second,'publish',2,decision)]);
+  assert.deepEqual(judges.map(x=>x.status).sort(),[200,409]);
+  const res=(await page(second)).data.result;assert.equal(res.ballots,4);assert.deepEqual(res.winners,[won,runners[0]]);assert.equal(res.reason,decision.reason);
+  const none=key();await op('awards/'+none,'PUT',draft2);await act(none,'open',1);await act(none,'close',2);await act(none,'publish',3);
+  assert.deepEqual((await page(none)).data.result.winners,[]);
+  const staleRound=key();await op('awards/'+staleRound,'PUT',draft2);await op('content','PUT',{version:adminState.version+1,content:adminState.content});
+  assert.equal((await act(staleRound,'open',1)).status,409);
+  db.close();db=await openDatabase(file);env.DB=db;assert.deepEqual((await page(second)).data.result,res);
+  console.log('PASS server-clock close, cutoff-only jury selection and public reason, concurrent result publication, zero-vote outcome, restart durability');
+
+  const settings=await op('capacity');assert.equal(settings.data.capacity,60);
+  assert.equal((await op('capacity','PUT',{capacity:121,revision:0})).status,400);
+  assert.equal((await op('capacity','PUT',{capacity:120,revision:0})).status,200);
+  assert.equal((await op('capacity','PUT',{capacity:80,revision:0})).status,409);
+  const guests=await Promise.all(Array.from({length:121},()=>room('join',{place:'hall'})));
+  const insideRoom=guests.filter(r=>r.status===201).map(r=>r.data);assert.equal(insideRoom.length,120);
+  assert.equal(new Set(insideRoom.map(r=>r.slot)).size,120);assert.equal(guests.filter(r=>r.status===409&&r.data.occupied===120&&r.data.capacity===120).length,1);
+  const who=insideRoom[0],full=await room('sync',{},who.token),small=await room('sync',{compact:true},who.token);
+  assert.equal(full.data.peers.length,120);assert.equal(full.data.capacity,120);assert.ok(small.data.compact&&!small.data.peers);
+  assert.ok(JSON.stringify(small.data).length*50<JSON.stringify(full.data).length);
+  assert.equal((await op('visitors')).data.visitors.length,120);
+  for(const origin of [viewpoints.hall,viewpoints.north]){
+    const starts=insideRoom.map(g=>arrivalSpot(origin,g.slot));assert.equal(new Set(starts.map(p=>p.x+','+p.z)).size,120);
+    for(const p of starts){assert.ok(canWalk(p.x,p.z));assert.equal(inside(p.x,p.z),inside(origin.x,origin.z));}
+  }
+  assert.equal((await op('capacity','PUT',{capacity:30,revision:1})).status,200);
+  await room('leave',{},who.token);const stillFull=await room('join');assert.equal(stillFull.data.occupied,119);assert.equal(stillFull.status,409);
+  assert.equal((await room('sync',{},insideRoom.at(-1).token)).data.peers.length,119);
+  console.log('PASS 120 unique admissions in one room, 121st waits, non-evicting live resize, 120 spawn points, full vs compact payload '+JSON.stringify(full.data).length+' / '+JSON.stringify(small.data).length+' bytes');
+}finally{db.close();await rm(d,{recursive:true,force:true});}

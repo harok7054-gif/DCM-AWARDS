@@ -1,11 +1,11 @@
-import {createMinimap} from './minimap.js?rev=dcm4-20261201c';
-import {makeWorld,pickArt} from './world.js?rev=dcm4-20261201c';
-import {canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm4-20261201c';
-import {makeRenderer} from './renderer.js?rev=dcm4-20261201c';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm4-20261201c';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm4-20261201c';
-import {displayed} from './peer-link.js?rev=dcm4-20261201c';
-import {makeRoom} from './room.js?rev=dcm4-20261201c';
+import {createMinimap} from './minimap.js?rev=dcm5-20261201a';
+import {makeWorld,pickArt} from './world.js?rev=dcm5-20261201a';
+import {arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm5-20261201a';
+import {makeRenderer} from './renderer.js?rev=dcm5-20261201a';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm5-20261201a';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm5-20261201a';
+import {displayed} from './peer-link.js?rev=dcm5-20261201a';
+import {makeRoom} from './room.js?rev=dcm5-20261201a';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -34,8 +34,8 @@ export async function createTour(works,{garden,openGarden,openArt,locationChange
     changed:()=>{dirty=true;},admitted(slot){
       if(seat)return;
       if(!admissionOrigin||!active||slot===1||Math.hypot(player.x-admissionOrigin.x,player.z-admissionOrigin.z)>.12)return;
-      const index=slot-1,dx=[0,-.92,.92,-1.84,1.84,-2.76,2.76][index%7],dz=Math.floor(index/7)*.82;
-      if(canWalk(player.x+dx,player.z+dz)){player.x+=dx;player.z+=dz;dirty=true;}
+      const spot=arrivalSpot(admissionOrigin,slot);player.x=spot.x;player.z=spot.z;
+      feet=placeFeet(player.x,player.z);dirty=true;
     },seated(confirmed){
       if(!seat)return;
       const assigned=confirmed.seat?seats.find(s=>s.id===confirmed.seat):null;

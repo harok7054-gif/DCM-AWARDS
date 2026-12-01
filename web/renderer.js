@@ -1,5 +1,5 @@
-import {basis} from './world.js?rev=dcm4-20261201c';
-import {softwareRenderer} from './software.js?rev=dcm4-20261201c';
+import {basis} from './world.js?rev=dcm5-20261201a';
+import {softwareRenderer} from './software.js?rev=dcm5-20261201a';
 const FOCAL=1/Math.tan(59*Math.PI/360), NEAR=.065;
 const vertex=`
 attribute vec3 p;attribute vec2 uv;attribute vec3 tint;

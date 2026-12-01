@@ -1,3 +1,12 @@
+// Cache only completed public row data. Pending I/O and visitor credentials stay within each request.
+const roomSamples=new WeakMap();
+async function roomSample(db){
+  const now=Date.now(),recent=roomSamples.get(db);
+  if(recent&&now-recent.at<85)return recent.rows;
+  const sql='SELECT uid,slot,x,z,height,yaw,posture,seat,walking,wave,jump,seen,direct,(SELECT MAX(id) FROM gallery_messages) AS latestChat FROM gallery_visitors WHERE seen>? ORDER BY slot';
+  const rows=(await db.prepare(sql).bind(now-65000).all()).results;
+  roomSamples.set(db,{at:now,rows});return rows;
+}
 // A short-lived, authenticated stream reads the shared room database across all Worker instances.
 export async function presenceStream(req,db){
   const url=new URL(req.url);
@@ -6,10 +15,10 @@ export async function presenceStream(req,db){
   if(req.headers.get('origin')&&req.headers.get('origin')!==url.origin)return reject(403,'origin');
   const token=req.headers.get('X-Gallery-Token');
   if(typeof token!=='string'||token.length!==72)return reject(401,'expired');
-  const sql='SELECT uid,slot,x,z,height,yaw,posture,seat,walking,wave,jump,seen,direct,(SELECT MAX(id) FROM gallery_messages) AS latestChat,CASE WHEN token=? THEN 1 ELSE 0 END AS own FROM gallery_visitors WHERE seen>? ORDER BY slot';
-  const snapshot=()=>db.prepare(sql).bind(token,Date.now()-65000).all();
-  const first=(await snapshot()).results;
-  if(!first.some(r=>r.own))return reject(401,'expired');
+  const viewer=await db.prepare('SELECT uid FROM gallery_visitors WHERE token=? AND seen>?').bind(token,Date.now()-65000).first();
+  if(!viewer)return reject(401,'expired');
+  let first=await roomSample(db);
+  if(!first.some(r=>r.uid===viewer.uid)){roomSamples.delete(db);first=await roomSample(db);}
   const requested=Number(url.searchParams.get('after'));let after=Number.isSafeInteger(requested)?Math.max(0,requested):0;
   let rows=first,previous=new Map(),n=0,cancelled=false,lastWrite=0;
   const encoder=new TextEncoder();
@@ -18,11 +27,11 @@ export async function presenceStream(req,db){
       try{
         // Return data or a heartbeat from each pull. The sample count bounds DB reads per request.
         while(!cancelled){
-          if(n){const moving=rows.some(v=>v.walking);await new Promise(ok=>setTimeout(ok,moving?150:280));if(cancelled)return;rows=(await snapshot()).results;}
+          if(n){const moving=rows.some(v=>v.walking);await new Promise(ok=>setTimeout(ok,moving?150:280));if(cancelled)return;rows=await roomSample(db);}
           const now=Date.now();
-          if(!rows.some(v=>v.own)||n>=20){controller.close();return;}
+          if(!rows.some(v=>v.uid===viewer.uid)||n>=20){controller.close();return;}
           const next=new Map(),changes=[];
-          for(const r of rows){if(r.own)continue;const {own,latestChat,...v}=r;
+          for(const r of rows){if(r.uid===viewer.uid)continue;const {latestChat,...v}=r;
             const sig=[v.x,v.z,v.height,v.yaw,v.posture,v.seat,v.walking,v.wave,v.jump].join('|');
             next.set(v.uid,sig);if(previous.get(v.uid)!==sig)changes.push(v);
           }

@@ -75,7 +75,7 @@ export function makeServer(db,{adminAuth='',publicOrigin='',mediaDir=resolve(roo
           'content-disposition':'attachment; filename="'+zipFilename+'"','cache-control':'private, no-cache'});
         res.end(req.method==='HEAD'?undefined:bytes);return;
       }
-      const path=resolve(web,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':['/admin','/guide'].includes(url.pathname)?url.pathname+'.html':url.pathname));if(!path.startsWith(web+sep)){res.writeHead(404);res.end();return;}
+      const path=resolve(web,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':['/admin','/guide','/awards'].includes(url.pathname)?url.pathname+'.html':url.pathname));if(!path.startsWith(web+sep)){res.writeHead(404);res.end();return;}
       const meta=await stat(path).catch(()=>null);if(!meta?.isFile()){res.writeHead(404);res.end();return;}
       res.writeHead(200,{'content-type':mime[extname(path)]||'application/octet-stream','content-length':meta.size,'cache-control':'no-cache'});
       res.end(req.method==='HEAD'?undefined:await readFile(path));

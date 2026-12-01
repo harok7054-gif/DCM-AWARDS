@@ -1,9 +1,10 @@
+import {capacitySQL} from './capacity.js';
 import {canWalk, viewpoints, nearbySeats, isInPark, supportY, floorY, groundSeatOrigin} from '../web/layout.js';
 
 import {presenceStream} from './presence.js';
 
 const activeFor=65000, maxMessageAge=30*60*1000;
-const selectVisitors='SELECT slot,uid,x,z,height,yaw,direct,posture,seat,walking,wave,jump,seen,CASE WHEN token=? THEN posture_rev END AS ownRevision FROM gallery_visitors WHERE seen>? ORDER BY slot';
+const selectVisitors='SELECT slot,uid,x,z,height,yaw,direct,posture,seat,walking,wave,jump,seen,CASE WHEN token=? THEN posture_rev END AS ownRevision, '+capacitySQL+' AS roomCapacity FROM gallery_visitors WHERE seen>? ORDER BY slot';
 const publicMessages='SELECT id,uid,slot,sent,body FROM gallery_messages';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const failure=(error,status)=>json({error},status);
@@ -43,16 +44,18 @@ export async function roomRequest(request,db){
     const uid=crypto.randomUUID(),token=crypto.randomUUID()+crypto.randomUUID();
     const spawn=viewpoints[p.place]&&Object.hasOwn(viewpoints,p.place)?viewpoints[p.place]:viewpoints.hall;
     // A batch is one transaction. Concurrent admissions cannot claim the same slot.
-    const slots=`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<30)
+    const slots=`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<${capacitySQL})
       INSERT INTO gallery_visitors(slot,uid,token,seen,x,z,yaw,direct)
-      SELECT n,?,?,?,?,?,?,? FROM numbers WHERE NOT EXISTS(SELECT 1 FROM gallery_visitors WHERE slot=n)
+      SELECT n,?,?,?,?,?,?,? FROM numbers WHERE NOT EXISTS(SELECT 1 FROM gallery_visitors WHERE slot=n) AND (SELECT COUNT(*) FROM gallery_visitors)<${capacitySQL}
       ORDER BY n LIMIT 1 RETURNING slot`;
     const res=await db.batch([stmt('DELETE FROM gallery_visitors WHERE seen<=?',cut),
       stmt('DELETE FROM gallery_messages WHERE sent<?',now-maxMessageAge),
       stmt(slots,uid,token,now,spawn.x,spawn.z,spawn.yaw,p.direct===true?1:0),
-      stmt('DELETE FROM gallery_closed_sessions WHERE until_ms<=?',now),stmt('DELETE FROM gallery_signals WHERE created<?',now-45000)]);
-    const slot=res[2].results[0]?.slot;if(!slot)return failure('full',409);
-    return json({slot,uid,token,now},201);
+      stmt('DELETE FROM gallery_closed_sessions WHERE until_ms<=?',now),stmt('DELETE FROM gallery_signals WHERE created<?',now-45000),
+      stmt('SELECT '+capacitySQL+' AS capacity,(SELECT COUNT(*) FROM gallery_visitors) AS occupied')]);
+    const {capacity,occupied}=res.at(-1).results[0],slot=res[2].results[0]?.slot;
+    if(!slot)return json({error:'full',capacity,occupied},409);
+    return json({slot,uid,token,now,capacity},201);
   }
   const token=request.headers.get('X-Gallery-Token')||p.token;
   if(typeof token!=='string'||token.length!==72)return failure('expired',401);
@@ -124,6 +127,11 @@ export async function roomRequest(request,db){
   }
   const cursor=Number.isSafeInteger(p.after)?Math.max(0,p.after):0;
   // One D1 round trip handles posture, pose and the authoritative view of this room.
+  // Clients with a healthy movement stream need only their own acknowledgement between roster refreshes.
+  if(p.compact===true){
+    const rows=await db.batch([...updates,stmt('SELECT posture_rev AS revision,posture,seat,x,z,yaw FROM gallery_visitors WHERE token=? AND seen>?',token,cut)]);
+    const posture=rows.at(-1).results[0];return posture?json({posture,now,compact:true}):expired();
+  }
   const queries=[...updates,stmt(selectVisitors,token,cut),stmt(publicMessages+' WHERE id>? AND sent>? ORDER BY id DESC LIMIT 50',cursor,now-maxMessageAge)];
   const wants=p.wantSignals===true;
   if(wants)queries.push(stmt(`SELECT id,sender,kind,sdp FROM gallery_signals WHERE recipient=(SELECT uid FROM gallery_visitors WHERE token=? AND seen>?)
@@ -131,6 +139,7 @@ export async function roomRequest(request,db){
   const result=await db.batch(queries),visitors=result[updates.length].results,own=visitors.find(v=>v.ownRevision!=null);
   if(!own)return expired();
   const posture={revision:own.ownRevision,posture:own.posture,seat:own.seat,x:own.x,z:own.z,yaw:own.yaw};
-  for(const visitor of visitors)delete visitor.ownRevision;
-  return json({peers:visitors,posture,messages:result[updates.length+1].results.reverse(),...(wants?{signals:result.at(-1).results}:{}),now});
+  const capacity=own.roomCapacity;
+  for(const visitor of visitors){delete visitor.ownRevision;delete visitor.roomCapacity;}
+  return json({peers:visitors,posture,capacity,messages:result[updates.length+1].results.reverse(),...(wants?{signals:result.at(-1).results}:{}),now});
 }
