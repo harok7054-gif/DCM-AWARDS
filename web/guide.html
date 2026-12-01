@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>운영 매뉴얼 | DCM 어워즈 미술관</title><link rel="stylesheet" href="/operator.css?rev=dcm4-20261201b"></head><body>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>운영 매뉴얼 | DCM 어워즈 미술관</title><link rel="stylesheet" href="/operator.css?rev=dcm4-20261201c"></head><body>
 <header class="mast"><a href="/" class="brand"><span class="museum-mark" aria-hidden="true"></span>DCM <em>AWARDS</em></a><nav><a href="/admin">운영 관리</a><a href="/">미술관 홈</a></nav></header>
 <main class="shell guide"><div class="pagehead"><div><p class="kicker">DCM 어워즈 미술관 · v4</p><h1>운영 매뉴얼</h1></div><button class="no-print" onclick="window.print()">인쇄·PDF 저장</button></div>
 <nav class="guide-navlinks" aria-label="매뉴얼 목차"><a href="#publish">작품 추가</a><a href="#park">둘레길</a><a href="#music">음악</a><a href="#visitors">접속자</a><a href="#backup">백업</a><a href="#release">배포</a></nav>
@@ -20,7 +20,7 @@
 <li><b>위로 / 아래로</b>로 재생 순서를 바꾸고 기본 음량을 정합니다. <b>전시 입장 시 배경음악 재생</b>을 켭니다. 마지막 곡 뒤에 다시 시작하려면 반복을 켭니다.</li>
 <li><b>변경 게시</b> 후 새 관람 창에서 <b>입장</b>을 누릅니다. 기기가 자동 재생을 제한하면 관람 화면의 스피커를 눌러 시작할 수 있습니다. 관람객은 각자 음소거할 수 있습니다. 재생목록이 비어 있으면 스피커로 겨울 환경음을 켤 수 있습니다.</li></ol></section>
 <section id="visitors"><h2>접속자와 변경 이력</h2><p><b>접속자</b>는 번호·현재 장소·채팅 상태를 5초마다 갱신합니다. 한 방은 최대 30명입니다. <b>채팅 정지 / 재개</b>는 해당 접속에 적용되며 <b>접속 종료</b>는 확인 후 좌석을 반환합니다. 연결이 끊긴 방문자는 마지막 서버 접촉 후 약 65초까지 표시될 수 있습니다.</p>
-<p><b>백업·이력</b>에서 최근 조작 20건을 확인합니다. 공유 로그인으로는 같은 아이디가 기록되므로 별도의 행사 일지에 담당자와 게시 버전을 함께 기록하는 방식으로 보완합니다.</p></section>
+<p><b>백업·이력</b>에서 최근 조작 20건을 확인합니다. 변경 이력은 운영진이 함께 사용합니다. 누가 전시를 게시했는지 추적하려면 행사 일지에 담당자와 게시 버전을 함께 적으세요.</p></section>
 <section id="backup"><h2>백업과 새 서버 이전</h2><p><b>백업·이력 → 게시 데이터 내려받기</b>로 JSON을 받습니다. 작품, 배치, 장소 안내, 조경, 곡 순서와 설정이 포함됩니다. 같은 서버에서 되돌릴 때는 <b>백업 불러오기 → 변경 게시</b>를 누릅니다.</p>
 <ol><li>이전할 때는 JSON과 실제 업로드 파일을 함께 보관합니다. 소스 ZIP을 푼 폴더에서 아래 첫 명령을 실행하면 JSON이 참조하는 이미지와 음원이 미디어 폴더에 저장됩니다. 파일마다 SHA-256을 검증합니다.</li>
 <li>새 서버에서 계정을 설정하고 두 번째 명령을 실행합니다. 새 서버의 운영 아이디와 비밀번호를 입력하면 백업 파일을 원래 주소로 복원합니다. 이후 새 운영실에서 같은 JSON을 불러와 게시하세요.</li></ol>
@@ -30,7 +30,7 @@ node scripts/media-backup.mjs restore edition.json https://새도메인 media-ba
 <section id="release"><h2>배포 서버와 행사 전환</h2><p>현재 공개 서버는 같은 HTTPS 주소에서 정적 관람 화면과 Worker API를 제공합니다. D1은 게시본·버전·접속·채팅·세션·운영 이력을, R2의 MEDIA는 이미지와 음원 바이트를 보관합니다. 파일을 올린 뒤 게시하면 브라우저가 새 버전과 파일 주소를 읽습니다.</p>
 <ol><li><b>운영본과 리허설 분리.</b> 행사 원고를 시험할 서버에는 별도 DB·미디어 저장소·운영 비밀값을 연결합니다. 내려받은 ZIP으로 같은 기능을 PC에서도 시험할 수 있습니다.</li>
 <li><b>행사 리허설.</b> PC와 휴대폰을 서로 다른 망에 연결해 최대 30명이 실제로 입장합니다. 운영 매뉴얼대로 작품 이동과 음악 재생·음소거, 대화·착석·재접속을 확인하고 31번째가 대기하는지 봅니다. 연결 상태의 RTT와 아바타가 보일 때까지의 지연은 따로 기록합니다.</li>
-<li><b>개장.</b> 승인한 작품과 음원, 마지막 정상 게시 JSON·미디어·배포 버전을 보관합니다. HTTPS의 <b>/api/health</b> 응답과 오류율·저장량·음원 전송량을 점검합니다. 상태 주소는 현재 코드와 두 저장소의 읽기 가능 여부를 확인합니다.</li>
+<li><b>개장.</b> 승인한 작품과 음원, 마지막 정상 게시 JSON·미디어·배포 버전을 보관합니다. HTTPS의 <b>/api/health</b> 응답과 오류율·저장량·음원 전송량을 점검합니다. 상태 주소는 운영 계정 설정, 게시·로그인 테이블, 미디어 저장소의 읽기 가능 여부를 확인합니다.</li>
 <li><b>복구.</b> 잘못 게시한 경우 이전 JSON을 불러와 다시 게시합니다. 코드 장애는 직전 정상 배포로 복구하고, 데이터 손실은 별도 복구 서버에서 DB와 미디어를 함께 검증한 뒤 전환합니다. 다음 개발 단계는 투표 인증·중복 방지, 마감·집계·수상작 발표입니다.</li></ol></section>
 <section id="network"><h2>연결 상태 읽기</h2><p>전시장 오른쪽 위의 <b>종합 조작 안내 → 연결 상태</b>에서 직접 연결 수, 왕복시간과 서버 스트림 상태를 봅니다. 직접 연결을 켠 관람객은 이웃 최대 네 명과 WebRTC로 동작을 교환합니다. 연결이 어려우면 서버 스트림과 주기 조회로 전환합니다. 채팅과 좌석 확정은 서버가 맡습니다.</p></section>
 <section id="protocol"><h2>서버·브라우저 프로토콜</h2><table><thead><tr><th>경로와 메서드</th><th>역할</th></tr></thead><tbody>

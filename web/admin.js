@@ -1,10 +1,10 @@
-import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm4-20261201b';
-import {cleanContent,maxTracks} from './content-model.js?rev=dcm4-20261201b';
+import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm4-20261201c';
+import {cleanContent,maxTracks} from './content-model.js?rev=dcm4-20261201c';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 if(!$('#operator-login')){
   const fresh=new URL(location.href);
-  if(fresh.searchParams.get('dcm_page')!=='dcm4-20261201b'){
-    fresh.searchParams.set('dcm_page','dcm4-20261201b');location.replace(fresh.href);
+  if(fresh.searchParams.get('dcm_page')!=='dcm4-20261201c'){
+    fresh.searchParams.set('dcm_page','dcm4-20261201c');location.replace(fresh.href);
   }
 }
 const status=msg=>{$('#operation').textContent=msg;};

@@ -1,7 +1,7 @@
 import {defaultContent,cleanContent,exhibitForVisitors,mediaURL} from '../web/content-model.js';
 import {placeName} from '../web/layout.js';
 import {managementJSON,managementError,limitedBytes} from './http-helpers.js';
-import {adminAccess} from './admin-auth.js';
+import {adminAccess,readAdminConfig} from './admin-auth.js';
 import {serveAudio,uploadAudio,audioObjectKey} from './audio.js';
 export const mediaMax=650*1024;
 export const contentMax=256*1024;
@@ -12,7 +12,11 @@ async function currentRecord(db,catalog){
 export async function managementRequest(req,env,catalog){
   const url=new URL(req.url),path=url.pathname,db=env.DB,method=req.method;
   if(path==='/api/health'&&method==='GET'){
-    await Promise.all([db.prepare('SELECT id FROM gallery_content LIMIT 1').first(),env.MEDIA.head('gallery-readiness')]);
+    if(!readAdminConfig(env))return managementError('unavailable',503);
+    const schema=db.prepare(`SELECT (SELECT id FROM gallery_content LIMIT 1) AS edition,
+      (SELECT 1 FROM gallery_admin_sessions LIMIT 1) AS sessions,(SELECT 1 FROM gallery_login_limits LIMIT 1) AS limits,
+      (SELECT 1 FROM gallery_media_index LIMIT 1) AS media`);
+    await Promise.all([schema.first(),env.MEDIA.head('gallery-readiness')]);
     return managementJSON({status:'ok',release:4});
   }
   if(path.startsWith('/api/audio/'))return serveAudio(req,env,path);

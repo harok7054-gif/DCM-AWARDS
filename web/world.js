@@ -1,7 +1,7 @@
-import {exhibitPosition} from './placements.js?rev=dcm4-20261201b';
-import {scalePlan,inside} from './layout.js?rev=dcm4-20261201b';
-import {buildPark} from './park.js?rev=dcm4-20261201b';
-export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm4-20261201b';
+import {exhibitPosition} from './placements.js?rev=dcm4-20261201c';
+import {scalePlan,inside} from './layout.js?rev=dcm4-20261201c';
+import {buildPark} from './park.js?rev=dcm4-20261201c';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm4-20261201c';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];

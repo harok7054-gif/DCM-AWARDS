@@ -1,13 +1,13 @@
-import {exhibitPosition} from './placements.js?rev=dcm4-20261201b';
-import {bounds} from './layout.js?rev=dcm4-20261201b';
-import {makeMusicPlayer} from './music.js?rev=dcm4-20261201b';
-import {defaultContent} from './content-model.js?rev=dcm4-20261201b';
+import {exhibitPosition} from './placements.js?rev=dcm4-20261201c';
+import {bounds} from './layout.js?rev=dcm4-20261201c';
+import {makeMusicPlayer} from './music.js?rev=dcm4-20261201c';
+import {defaultContent} from './content-model.js?rev=dcm4-20261201c';
 const qs=(s)=>document.querySelector(s);
 // A previous homepage can outlive a deployment in a browser or intermediary cache.
 if(!qs('#mini-panel')){
   const target=new URL(location.href);
-  if(target.searchParams.get('dcm_page')!=='dcm4-20261201b'){
-    target.searchParams.set('dcm_page','dcm4-20261201b');location.replace(target.href);
+  if(target.searchParams.get('dcm_page')!=='dcm4-20261201c'){
+    target.searchParams.set('dcm_page','dcm4-20261201c');location.replace(target.href);
   }
 }
 const many=(s)=>Array.from(document.querySelectorAll(s));
@@ -141,7 +141,7 @@ many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-h
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm4-20261201b'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm4-20261201c'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){

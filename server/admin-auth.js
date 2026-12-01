@@ -3,7 +3,7 @@ const adminSessionHours=8,loginWindow=600000;
 const authHex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 const authUnhex=s=>Uint8Array.from(s.match(/../g),h=>parseInt(h,16));
 async function authDigest(s){return authHex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));}
-function readAdminConfig(env){
+export function readAdminConfig(env){
   try{
     const c=JSON.parse(env.GALLERY_ADMIN_AUTH);
     if(c?.v===1&&typeof c.id==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(c.id)&&[c.pepper,c.hash].every(t=>typeof t==='string'&&/^[0-9a-f]{64}$/.test(t))&&/^[0-9a-f]{32}$/.test(c.salt))return c;

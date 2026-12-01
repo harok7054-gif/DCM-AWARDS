@@ -6,7 +6,7 @@ export function makeMusicPlayer(audio,changed,notify){
   function stop(){serial++;on=false;audio.pause();refresh();}
   function setPlaylist(value){
     stop();playlist=value;index=0;failures=0;audio.volume=playlist.volume/100;
-    audio.removeAttribute('src');audio.load();
+    audio.removeAttribute('src');audio.load();refresh();
   }
   function loadTrack(){audio.src=playlist.tracks[index].url;audio.volume=playlist.volume/100;}
   async function playCurrent(){

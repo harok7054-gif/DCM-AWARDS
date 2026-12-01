@@ -1,4 +1,4 @@
-import {isInPark} from './layout.js?rev=dcm4-20261201b';
+import {isInPark} from './layout.js?rev=dcm4-20261201c';
 export const poseInterval=66;
 export function neighbors(me,peers){
   const list=peers.filter(p=>p.direct).sort((a,b)=>a.slot-b.slot),at=list.findIndex(p=>p.uid===me);

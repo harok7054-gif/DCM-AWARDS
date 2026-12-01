@@ -1,5 +1,5 @@
-import {gardenPlaces} from './layout.js?rev=dcm4-20261201b';
-import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm4-20261201b';
+import {gardenPlaces} from './layout.js?rev=dcm4-20261201c';
+import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm4-20261201c';
 export const mediaURL=/^\/api\/media\/[a-f0-9]{64}$/;
 export const audioURL=/^\/api\/audio\/[a-f0-9]{64}\.(mp3|ogg|wav)$/;
 export const maxTracks=24;
