@@ -1,7 +1,9 @@
 import {makeWorld,pickArt} from './world.js';
-import {canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo} from './layout.js';
+import {canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js';
 import {makeRenderer} from './renderer.js';
 import {avatarFaces,firstPersonWave} from './avatar.js';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js';
+import {displayed} from './peer-link.js';
 import {makeRoom} from './room.js';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -10,17 +12,23 @@ const jumpHeight=(age)=>age>=0&&age<jumpDuration?2.72*(age/jumpDuration)*(1-age/
 const movement=new Set(['w','s','a','d','q','e','arrowup','arrowdown','arrowleft','arrowright']);
 const gameCodes=new Map(['W','A','S','D','Q','E','V','G','F','T'].map(k=>['Key'+k,k.toLowerCase()]));
 function tourKey(e){return gameCodes.get(e.code)??e.key.toLowerCase();}
-export async function createTour(works,{openArt,locationChanged,actionChanged,onExit}){
-  const world=makeWorld(works),renderer=await makeRenderer(document.querySelector('#viewport'),world),canvas=renderer.canvas;
+export async function createTour(works,{garden,openGarden,openArt,locationChanged,actionChanged,onExit}){
+  const world=makeWorld(works,garden),renderer=await makeRenderer(document.querySelector('#viewport'),world),canvas=renderer.canvas;
   const qs=s=>document.querySelector(s),keys=new Set();
   const viewButton=qs('#toggle-view'),sitButton=qs('#toggle-sit'),feedback=qs('#avatar-feedback');
   let player={...viewpoints.hall},active=false,third=true,frameId=0,dirty=true,previous=0,lastDraw=0;
   let seat=null,walking=false,stride=0,waveStart=-10000,jumpStart=-10000,wasAnimated=false;
   let pointer=null,route=[],action={},selected=null,lastPlace='',lastAction='',timer=0,admissionOrigin=null;
+  let feet=placeFeet(player.x,player.z),travelX=0,travelZ=0;
   const dialogOpen=()=>!!document.querySelector('dialog[open]');
   const focus=()=>canvas.focus({preventScroll:true});
   const resetInput=()=>{keys.clear();route=[];pointer=null;walking=false;dirty=true;};
-  const room=makeRoom({readPose:()=>({x:+player.x.toFixed(2),z:+player.z.toFixed(2),yaw:+Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw)).toFixed(3),walking}),
+  const networkPose=()=>({x:+player.x.toFixed(2),z:+player.z.toFixed(2),height:+feet.y.toFixed(3),
+    yaw:+Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw)).toFixed(3),walking});
+  const room=makeRoom({readPose:networkPose,readDirect:()=>{
+    const age=performance.now()-waveStart;
+    return {...networkPose(),posture:seat?(seat.id?'bench':'ground'):'stand',seat:seat?.id||null,waveAge:age>=0&&age<1300?Math.round(age):-1};
+  },
     changed:()=>{dirty=true;},admitted(slot){
       if(seat)return;
       if(!admissionOrigin||!active||slot===1||Math.hypot(player.x-admissionOrigin.x,player.z-admissionOrigin.z)>.12)return;
@@ -29,7 +37,7 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
     },seated(confirmed){
       if(!seat)return;
       const assigned=confirmed.seat?seats.find(s=>s.id===confirmed.seat):null;
-      if((assigned?.id??null)===seat.id)return;
+      if((assigned?.id??null)===seat.id&&Math.hypot(confirmed.x-player.x,confirmed.z-player.z)<.06)return;
       takeSeat(assigned,{x:confirmed.x,z:confirmed.z,yaw:confirmed.yaw});
       info(assigned?'가까운 빈자리로 옮겨 앉았습니다.':'벤치 앞 바닥에 앉았습니다.');
     },resetInput,focus});
@@ -41,7 +49,7 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
     canvas.dataset.view=third?'third':'first';canvas.dataset.posture=seat?'sitting':'standing';
   }
   function hud(){
-    const place=placeName(player.x,player.z);
+    const place=placeName(player.x,player.z,garden);
     if(place!==lastPlace){lastPlace=place;locationChanged(place);}
     let near=null;
     if(inside(player.x,player.z))for(const a of world.art){
@@ -49,26 +57,28 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
       const facing=(dx*Math.sin(player.yaw)-dz*Math.cos(player.yaw))/Math.max(.01,d);
       if(d<4.45&&facing>.34&&(!near||d<near.d))near={a,d};
     }
+    const zone=Object.entries(gardenPlaces).find(([,g])=>Math.hypot(player.x-g.x,player.z-g.z)<6.2)?.[0];
     action=route.length?{type:'stop',label:'걷기 멈추기',icon:'stop'}:near?{type:'inspect',label:works.find(w=>w.id===near.a.id).title+' 감상',icon:'frame',id:near.a.id}:
+      zone&&garden?.zones?.[zone]?.published?{type:'garden',label:garden.zones[zone].headline+' 보기',id:zone,icon:'frame'}:
       inside(player.x,player.z)?{type:'next',label:selected?'다음 작품 위치로':'첫 작품 위치로',icon:'frame'}:{type:'walk',label:'전시실로 걸어가기',icon:'door'};
     if(lastAction!==action.label){lastAction=action.label;actionChanged(action.label,action.icon);}
   }
   function origin(){
-    return {x:player.x,z:player.z,yaw:Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw))};
+    return {x:player.x,z:player.z,height:feet.y,yaw:Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw))};
   }
   function takeSeat(spot,from){
-    seat=spot||{...from,id:null,seat:.39};
-    player.x=seat.x;player.z=seat.z;player.yaw=seat.yaw;
+    seat=spot||{...groundSeatOrigin(from),id:null,seat:.39};
+    player.x=seat.x;player.z=seat.z;player.yaw=seat.yaw;feet=placeFeet(player.x,player.z);
     jumpStart=-10000;refreshControls();dirty=true;
   }
   function stand(announce=true){
     if(!seat)return;
     if(seat.id){const p=standingSpot(seat);player.x=p.x;player.z=p.z;}
-    seat=null;room.setPosture('stand',origin());refreshControls();dirty=true;if(announce)info('일어섰습니다.');
+    seat=null;feet=placeFeet(player.x,player.z);room.setPosture('stand',origin());refreshControls();dirty=true;if(announce)info('일어섰습니다.');
   }
   function sit(){
     if(seat){stand();return;}
-    if(performance.now()-jumpStart<jumpDuration){info('착지한 뒤에 앉을 수 있습니다.');return;}
+    if(!feet.grounded){info('착지한 뒤에 앉을 수 있습니다.');return;}
     resetInput();
     const from=origin(),occupied=new Set(room.peers().map(p=>p.seat).filter(Boolean));
     const spot=nearestSeat(from.x,from.z,occupied);
@@ -81,22 +91,16 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
     if(name==='wave'){waveStart=performance.now();room.signal('wave');info('손을 흔들어 인사합니다.');dirty=true;}
     if(name==='sit')sit();
     if(name==='jump'){if(seat){info('일어선 뒤에 점프할 수 있습니다.');return;}
-      if(performance.now()-jumpStart>=jumpDuration){jumpStart=performance.now();room.signal('jump');dirty=true;}}
+      if(beginJump(feet)){jumpStart=performance.now();room.signal('jump');dirty=true;}}
     if(name==='chat'){room.open();return;}
     focus();
   }
   function move(dx,dz){
     if(seat)return false;
-    const px=player.x,pz=player.z;
-    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));
-    for(let i=0;i<steps;i++){
-      if(canWalk(player.x+dx/steps,player.z))player.x+=dx/steps;
-      if(canWalk(player.x,player.z+dz/steps))player.z+=dz/steps;
-    }
-    return Math.hypot(player.x-px,player.z-pz)>.0002;
+    travelX+=dx;travelZ+=dz;return true;
   }
   function camera(t){
-    const ground=floorY(player.x,player.z),lift=jumpHeight(t-jumpStart);
+    const ground=seat?floorY(player.x,player.z):feet.y,lift=0;
     const eye=ground+(seat?seat.seat+.90:1.64)+lift;
     if(!third)return {...player,y:eye};
     const sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
@@ -115,7 +119,7 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
   function frame(t){
     if(!active)return;
     const dt=Math.min(.52,Math.max(0,(t-(previous||t))/1000));previous=t;
-    let moving=false;
+    let moving=false;travelX=travelZ=0;
     if(!dialogOpen()&&!document.hidden){
       if(route.length&&!seat){
         const p=route[0],dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*3.65);
@@ -131,17 +135,23 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
         if(norm){const k=dt*3.65/norm,s=Math.sin(player.yaw),c=Math.cos(player.yaw);moving=move(k*(fw*s+side*c),k*(-fw*c+side*s))||moving;}
       }
     }
+    const beforeY=feet.y;
+    moving=!seat&&advanceWalker(player,feet,travelX,travelZ,dt);
+    if(Math.abs(beforeY-feet.y)>.0001)dirty=true;
+    canvas.dataset.surface=surfaceName(player.x,player.z,feet);
     if(walking!==moving){walking=moving;dirty=true;room.signal('pose');}
     if(moving){stride+=dt*9;dirty=true;}
+    room.tick(t);
     const peers=room.peers(),jumpAge=t-jumpStart,waveAge=t-waveStart;
-    const animate=moving||jumpAge<jumpDuration||waveAge<waveDuration||peers.some(p=>p.waveEnd>t||(p.jumpStart>0&&t-p.jumpStart<jumpDuration)||t-p.at<485);
+    const animate=moving||!feet.grounded||jumpAge<jumpDuration||waveAge<waveDuration||peers.some(p=>p.waveEnd>t||(p.jumpStart>0&&t-p.jumpStart<jumpDuration)||t-p.at<p.blend+20);
     if((dirty||animate||wasAnimated)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
       const cam=camera(t),people=[];
-      if(third&&!cam.close)people.push({x:player.x,z:player.z,yaw:player.yaw,ground:floorY(player.x,player.z),lift:jumpHeight(jumpAge),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
+      if(third&&!cam.close)people.push({x:player.x,z:player.z,yaw:player.yaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
       for(const p of peers){
-        const k=limit((t-p.at)/420,0,1),x=p.fromX+(p.x-p.fromX)*k,z=p.fromZ+(p.z-p.fromZ)*k;
+        const pos=displayed(p,t),{x,z}=pos;
         const s=p.seat?seats.find(a=>a.id===p.seat):null;
-        people.push({x,z,yaw:p.yaw,ground:floorY(x,z),lift:p.jumpStart?jumpHeight(t-p.jumpStart):0,walking:p.walking&&k<1,stride:t*.009,sitting:p.posture!=='stand',seatHeight:s?.seat??.39,wave:p.waveEnd>t?limit(1-(p.waveEnd-t)/waveDuration,.001,1):0,skinIndex:p.slot-1});
+        const ground=p.posture==='stand'&&pos.y!=null?Math.min(pos.y,supportY(x,z)):floorY(x,z);
+        people.push({x,z,yaw:pos.yaw,ground,lift:p.posture==='stand'&&pos.y!=null?Math.max(0,pos.y-ground):(p.jumpStart?jumpHeight(t-p.jumpStart):0),walking:p.walking&&t-p.at<600,stride:t*.009,sitting:p.posture!=='stand',seatHeight:s?.seat??.39,wave:p.waveEnd>t?limit(1-(p.waveEnd-t)/waveDuration,.001,1):0,skinIndex:p.slot-1});
       }
       const geometry=avatarFaces(people,cam);
       if((!third||cam.close)&&waveAge<waveDuration)firstPersonWave(geometry,cam,Math.max(0,waveAge/waveDuration),room.slot()-1);
@@ -151,7 +161,7 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
   }
   function go(preset){
     stand(false);resetInput();selected=null;jumpStart=waveStart=-10000;
-    player={...(viewpoints[preset]||viewpoints.hall)};admissionOrigin={x:player.x,z:player.z};
+    player={...(viewpoints[preset]||viewpoints.hall)};feet=placeFeet(player.x,player.z);admissionOrigin={x:player.x,z:player.z};
     refreshControls();dirty=true;hud();if(active)room.signal('pose');
   }
   function start(preset){
@@ -159,7 +169,7 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
   }
   function workView(id){
     const a=world.art.find(v=>v.id===id);if(!a)return;
-    if(!active)start('hall');go('hall');selected=id;player={...a.view};admissionOrigin=null;
+    if(!active)start('hall');go('hall');selected=id;player={...a.view};feet=placeFeet(player.x,player.z);admissionOrigin=null;
     dirty=true;hud();room.signal('pose');focus();
   }
   function act(){
@@ -168,7 +178,8 @@ export async function createTour(works,{openArt,locationChanged,actionChanged,on
       stand(false);
       if(matchMedia('(prefers-reduced-motion: reduce)').matches){go('hall');return;}
       route=routeTo(player.x,player.z,viewpoints.hall);if(!route.length)info('공간 안내에서 전시실로 이동할 수 있습니다.');dirty=true;
-    }else if(action.type==='inspect'){selected=action.id;resetInput();openArt(action.id);}
+    }else if(action.type==='garden'){resetInput();openGarden(action.id);}
+    else if(action.type==='inspect'){selected=action.id;resetInput();openArt(action.id);}
     else if(action.type==='next'){const i=works.findIndex(w=>w.id===selected);workView(works[(i+1)%works.length].id);}
     hud();
   }

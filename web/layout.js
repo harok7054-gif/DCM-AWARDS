@@ -7,7 +7,10 @@ export const viewpoints = {
   door:{x:0,z:10.7,yaw:0,pitch:.07},
   outside:{x:8.1,z:23.3,yaw:-.39,pitch:.045},
   gazebo:{x:-13.7,z:11.75,yaw:-1.35,pitch:.015},
-  creek:{x:.05,z:20.6,yaw:1.17,pitch:-.11}
+  creek:{x:.05,z:20.6,yaw:1.17,pitch:-.11},
+  west:{x:-21,z:-16,yaw:-.75,pitch:.03},
+  north:{x:0,z:-32,yaw:0,pitch:.03},
+  east:{x:21,z:-16,yaw:.75,pitch:.03}
 };
 export const gazebo={x:-18,z:11.1,half:2.75};
 export const benches=[
@@ -15,7 +18,10 @@ export const benches=[
   {id:'east',x:13.3,z:10.5,width:2.35,depth:.64,seat:.52,yaw:Math.PI},
   {id:'bank',x:-8.8,z:19.3,width:2.35,depth:.64,seat:.52,yaw:0},
   {id:'garden',x:8.1,z:25.4,width:2.35,depth:.64,seat:.52,yaw:0},
-  {id:'gazebo',x:-18,z:9.7,width:2.6,depth:.64,seat:.52,yaw:Math.PI}
+  {id:'gazebo',x:-18,z:9.7,width:2.6,depth:.64,seat:.52,yaw:Math.PI},
+  {id:'willow',x:-23.4,z:-17.5,width:2.6,depth:.64,seat:.52,yaw:Math.PI},
+  {id:'ridge',x:-3.1,z:-35.0,width:2.8,depth:.64,seat:.52,yaw:0},
+  {id:'meadow',x:24.2,z:-17.8,width:2.6,depth:.64,seat:.52,yaw:Math.PI}
 ];
 export const seats=benches.flatMap(b=>{
   const n=b.id==='hall'?5:3;
@@ -32,12 +38,34 @@ export function architecturalClear(x,z,r=.24){
      hits(x,z,-w,-d,h-wall,h,r)||hits(x,z,d,w,h-wall,h,r))return false;
   return true;
 }
-export function canWalk(x,z){
-  if(Math.abs(x)>33||z< -26||z>36||!architecturalClear(x,z))return false;
-  const inBridge=z>bridge.start-.12&&z<bridge.end+.12&&Math.abs(x)<bridge.half-.22;
-  if(Math.abs(z-creekZ(x))<creekHalf(x)+.24&&!inBridge)return false;
-  if(z>bridge.start+.25&&z<bridge.end-.25&&Math.abs(Math.abs(x)-bridge.half)<.22)return false;
-  for(const b of benches)if(hits(x,z,b.x-b.width/2,b.x+b.width/2,b.z-b.depth/2,b.z+b.depth/2,.22))return false;
+export const parkBounds={left:-39,right:39,back:-44,front:36};
+export const isInPark=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&x>=parkBounds.left&&x<=parkBounds.right&&z>=parkBounds.back&&z<=parkBounds.front;
+export const trailKnots=[[0,10.65],[-9,10.65],[-14.1,8.05],[-17.3,1.2],[-19.8,-8.8],[-21.6,-17.3],[-18.4,-25.1],[-10,-30.5],[0,-32.3],[10,-30.5],[18.5,-25],[21.6,-17.3],[20.4,-8.7],[17.1,.8],[14.4,7.75],[9,10.65]];
+export function trailPoints(){
+  const pts=[],n=trailKnots.length;
+  for(let i=0;i<n;i++)for(let j=0;j<5;j++){
+    const t=j/5, coord=k=>{
+      const a=trailKnots[(i+n-1)%n][k],b=trailKnots[i][k],c=trailKnots[(i+1)%n][k],d=trailKnots[(i+2)%n][k];
+      return .5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
+    };
+    pts.push([coord(0),coord(1)]);
+  }
+  return pts;
+}
+export const gardenPlaces={
+  west:{x:-24.6,z:-19.7,label:'자작나무 쉼터'},
+  north:{x:0,z:-36.1,label:'북쪽 전망 정원'},
+  east:{x:24.7,z:-19.9,label:'동쪽 눈꽃 마당'}
+};
+export function benchAt(x,z,radius=0){
+  return benches.find(b=>hits(x,z,b.x-b.width/2,b.x+b.width/2,b.z-b.depth/2,b.z+b.depth/2,radius));
+}
+export const benchHeight=b=>b.id==='gazebo'?b.seat+.16:b.seat;
+export function supportY(x,z){const b=benchAt(x,z,.165);return b?benchHeight(b):floorY(x,z);}
+export function canWalk(x,z,footY=-Infinity){
+  if(!isInPark(x,z)||!architecturalClear(x,z))return false;
+  const b=benchAt(x,z,.165);
+  if(b&&footY<benchHeight(b)-.025)return false;
   const lx=x-gazebo.x,lz=z-gazebo.z;
   if((Math.abs(lx+2.42)<.23&&Math.abs(lz)<2.48)||(Math.abs(lz+2.42)<.23&&Math.abs(lx)<2.48)||
      (Math.abs(lx-2.42)<.23&&Math.abs(lz)>1.08&&Math.abs(lz)<2.48))return false;
@@ -46,11 +74,19 @@ export function canWalk(x,z){
   return true;
 }
 export function floorY(x,z){
-  if(Math.abs(x)<bridge.half+.07&&z>bridge.start&&z<bridge.end)return .015+.25*Math.min(1,(z-bridge.start)/1.05,(bridge.end-z)/1.05);
+  const offset=Math.abs(z-creekZ(x)),bank=creekHalf(x);
+  const river=-.72*Math.max(0,Math.min(1,(bank+.08-offset)/.82));
+  if(Math.abs(x)<bridge.half+.40&&z>bridge.start&&z<bridge.end){
+    const deck=.015+.25*Math.min(1,(z-bridge.start)/1.05,(bridge.end-z)/1.05);
+    const edge=Math.max(0,Math.min(1,(bridge.half+.40-Math.abs(x))/.42));return river+(deck-river)*edge;
+  }
+  if(river<0)return river;
   if(Math.abs(x-gazebo.x)<gazebo.half&&Math.abs(z-gazebo.z)<gazebo.half)return .16;
   return inside(x,z)?.06:0;
 }
-export function placeName(x,z){
+export function placeName(x,z,garden){
+  for(const [id,g] of Object.entries(gardenPlaces))if(Math.hypot(x-g.x,z-g.z)<7)return garden?.zones?.[id]?.name||g.label;
+  if(z<bounds.back-2)return '미술관 뒤 둘레길';
   if(inside(x,z))return '전시실';
   if(Math.abs(x-gazebo.x)<5.5&&Math.abs(z-gazebo.z)<4.4)return '솔마루 정자';
   if(Math.abs(z-creekZ(x))<5)return Math.abs(x)<1.8?'계곡 다리':'겨울 계곡';
@@ -70,6 +106,10 @@ export function standingSpot(seat){
     if(canWalk(x,z))return {x,z};
   }
   return {...viewpoints.hall};
+}
+export function groundSeatOrigin(p){
+  const b=benchAt(p.x,p.z,.165);
+  return b?{...p,...standingSpot({...b,x:p.x})}:p;
 }
 // Route searches are performed on a small grid only when guided walking is requested.
 export function routeTo(x,z,target){

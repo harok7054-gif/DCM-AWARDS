@@ -3,7 +3,7 @@ import {dirname,extname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {crc32,deflateRawSync} from 'node:zlib';
 
-export const zipFilename='DCM_Awards_Park_v2_1.zip';
+export const zipFilename='DCM_Awards_Park_v3.zip';
 const originalMedia=new Set(['.webp','.woff','.png']);
 const sourceTypes=new Set(['.md','.py','.js','.mjs','.sql','.json','.html','.txt']);
 const webTypes=new Set([...originalMedia,'.js','.html','.css','.json','.txt']);
@@ -22,7 +22,7 @@ export async function sourceZip(root){
   await collect(root,'web',webTypes,entries);
   for(const dir of ['server','scripts','design','drizzle'])await collect(root,dir,sourceTypes,entries);
   for(const name of ['README.md','package.json'])entries.set(name,await readFile(join(root,name)));
-  entries.set('.openai/hosting.json',Buffer.from('{"d1":"DB","r2":null}\n'));
+  entries.set('.openai/hosting.json',Buffer.from('{"d1":"DB","r2":"MEDIA"}\n'));
   const dataParts=[],directory=[];let offset=0;
   for(const name of [...entries.keys()].sort()){
     const bytes=entries.get(name),path=Buffer.from(name,'utf8'),method=originalMedia.has(extname(name))?0:8;

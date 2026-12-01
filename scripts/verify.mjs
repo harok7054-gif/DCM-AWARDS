@@ -29,7 +29,7 @@ try{
       'Tree overlaps the museum or roof clearance at '+tree.c);
   }
   for(const point of [...Object.values(viewpoints),...world.art.map(a=>a.view)])assert.ok(canWalk(point.x,point.z));
-  assert.ok(inside(viewpoints.hall.x,viewpoints.hall.z));assert.equal(canWalk(5,creekZ(5)),false);assert.ok(canWalk(0,creekZ(0)));
+  assert.ok(inside(viewpoints.hall.x,viewpoints.hall.z));assert.equal(canWalk(5,creekZ(5)),true);assert.ok(canWalk(0,creekZ(0)));
   for(const p of [viewpoints.outside,viewpoints.creek,viewpoints.gazebo,{x:14,z:-12},{x:-24,z:27}]){
     const path=routeTo(p.x,p.z,viewpoints.hall);assert.ok(path.length);let prev=p;
     for(const dst of path){const n=Math.ceil(Math.hypot(dst.x-prev.x,dst.z-prev.z)/.14);
@@ -78,7 +78,7 @@ try{
     const request=new Request('https://gallery.local'+path),resp=await worker.fetch(request,env);assert.equal(resp.status,200);
     if(path.endsWith('.zip')){
       assert.equal(resp.headers.get('content-type'),'application/zip');
-      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v2_1.zip"/);
+      assert.match(resp.headers.get('content-disposition'),/attachment; filename="DCM_Awards_Park_v3.zip"/);
     }
     const expected=await file('web'+(path==='/'?'/index.html':path));const actual=Buffer.from(await resp.arrayBuffer());assert.deepEqual(createHash('sha256').update(actual).digest(),createHash('sha256').update(expected).digest());
     const head=await worker.fetch(new Request(request.url,{method:'HEAD'}),env);assert.equal(head.headers.get('content-length'),String(expected.length));assert.equal((await head.arrayBuffer()).byteLength,0);

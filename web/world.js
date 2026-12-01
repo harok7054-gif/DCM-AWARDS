@@ -12,7 +12,7 @@ const shifted=(c,a,s,b,t)=>c.map((v,i)=>v+a[i]*s+b[i]*t);
 const rgb=hex=>[0,1,2].map(i=>parseInt(hex.slice(i*2,i*2+2),16)/255);
 const white=[1,1,1];
 const roofWidth=17.78,roofDepth=12.94;
-export function makeWorld(works) {
+export function makeWorld(works,garden={}) {
   const faces=[], art=[], materials={
     plain:null, entrysign:{sign:true},benchwood:'assets/benchwood.webp', charcoal:'assets/charcoal.webp',oak:'assets/oak.webp',floor:'assets/floor.webp',
     snow:'assets/snow.webp',backwall:'assets/backwall.webp',sidewall:'assets/sidewall.webp',innerwall:'assets/innerwall.webp',
@@ -34,7 +34,7 @@ export function makeWorld(works) {
     panel([x,y+h/2,z],X,NZ,w,d,mat,shade(1),repeat);
     panel([x,y-h/2,z],X,Z,w,d,mat,shade(.7),repeat);
   }
-  buildPark(faces,panel,box);
+  buildPark(faces,panel,box,materials,garden);
   let seed=137;
   function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
   function tree(x,z,h,k,rot=0) {

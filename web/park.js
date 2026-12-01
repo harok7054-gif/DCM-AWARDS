@@ -1,7 +1,7 @@
-import {benches,bridge,creekZ,creekHalf,floorY,gazebo} from './layout.js';
+import {benches,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js';
 const X=[1,0,0],Y=[0,1,0],NZ=[0,0,-1];
 const hex=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
-export function buildPark(faces,panel,box){
+export function buildPark(faces,panel,box,materials,garden={}){
   let seed=2271;
   const random=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
   function facet(points,col,mat='plain',repeat=[1,1]){
@@ -50,6 +50,56 @@ export function buildPark(faces,panel,box){
   }
   for(let i=1;i<17;i++)paving(-i*1.0,10.65+.24*Math.sin(i*.43),.88,1.15,i%2?'c5c9c6':'cdd0c9');
   for(let i=1;i<12;i++)paving(i*1.03,10.55,.9,1.24,'c2c8c4');
+  const trail=trailPoints();
+  // Share vertices at bends so the snowy shoulders and stone-dust path form one continuous loop.
+  const ribbon=trail.map(([x,z],i)=>{
+    const p=trail[(i+trail.length-1)%trail.length],q=trail[(i+1)%trail.length];
+    const dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz);
+    const edge=(side,y)=>[x-dz/len*side,y,z+dx/len*side];
+    return {l:edge(1.16,-.031),r:edge(-1.16,-.031),ll:edge(1.4,-.044),rr:edge(-1.4,-.044)};
+  });
+  for(let i=0;i<ribbon.length;i++){
+    const a=ribbon[i],b=ribbon[(i+1)%ribbon.length];
+    facet([a.l,b.l,b.r,a.r],['c8c7ba','c9c8bd','c8c7bb'][i%3]);
+    facet([a.ll,b.ll,b.l,a.l],'dde0d3');facet([a.r,b.r,b.rr,a.rr],'d9ded2');
+  }
+  function fieldstone(x,z,r){
+    const base=[],upper=[];
+    for(let i=0;i<6;i++){const a=i*Math.PI/3+.21;base.push([x+r*Math.cos(a),-.06,z+.72*r*Math.sin(a)]);upper.push([x+.65*r*Math.cos(a+.09),r*.42,z+.5*r*Math.sin(a+.09)]);}
+    for(let i=0;i<6;i++){const j=(i+1)%6;facet([base[i],base[j],upper[j],upper[i]],i%2?'919b90':'a4ada0');facet([upper[i],upper[j],[x,r*.51,z]],'e9eeea');}
+  }
+  function grass(x,z,h){
+    for(let i=0;i<6;i++){
+      const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),w=.036;
+      facet([[x+dx*.12-w,0,z+dz*.12],[x+dx*.12+w,0,z+dz*.12],[x+dx*.42,h*(.6+.08*i),z+dz*.42]],i%2?'a79773':'b7ac90');
+    }
+  }
+  for(const [id,g] of Object.entries(gardenPlaces)){
+    const cfg=garden.zones?.[id]||{},decoration=cfg.decor||({west:'grass',north:'stone',east:'mixed'})[id];
+    const {x,z}=g;
+    for(let i=0;i<12;i++){
+      const a=i*2.3999,r=2.8+random()*1.25,xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+      if(zz>z+.3&&Math.abs(xx-x)<2.4)continue;
+      if((decoration==='stone'||decoration==='mixed')&&i%2===0)fieldstone(xx,zz,.25+random()*.55);
+      if(garden.planting!==false&&(decoration==='grass'||decoration==='mixed'))grass(xx+.3,zz,.4+random()*.5);
+    }
+    const mat='gardenSign'+id;materials[mat]={label:cfg.name||g.label,en:cfg.headline||'DCM AWARDS  /  WINTER WALK'};
+    for(const dx of [-.78,.78])box([x+dx,.74,z],.11,1.45,.13,'benchwood','927551');
+    box([x,1.44,z],2.05,.61,.133,'benchwood','a18461');
+    panel([x,1.44,z+.071],X,Y,1.93,.49,mat);
+    box([x,1.76,z],2.12,.045,.22,'plain','e5e9df');
+    if(cfg.published&&cfg.image){
+      const frame='gardenImage'+id;materials[frame]=cfg.image;
+      box([x,2.52,z],1.44,1.44,.10,'benchwood','a49272');
+      panel([x,2.52,z+.056],X,Y,1.34,1.34,frame);
+    }
+  }
+  if(garden.lights!==false){
+    for(let i=10;i<trail.length-4;i+=7){
+      const q=ribbon[i].ll;box([q[0],.24,q[2]],.13,.52,.13,'plain','505b53');
+      box([q[0],.51,q[2]],.15,.105,.15,'plain','f5e7bf');box([q[0],.58,q[2]],.20,.035,.20,'plain','4d5750');
+    }
+  }
   const beamColor='81664c';
   for(let s=0;s<26;s++){
     const z=bridge.start+(s+.5)*(bridge.end-bridge.start)/26;

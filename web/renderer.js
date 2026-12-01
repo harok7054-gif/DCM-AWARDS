@@ -32,7 +32,18 @@ async function imagesFor(materials){
   const entries=await Promise.all(Object.entries(materials).map(async ([key,src])=>{
     if(!src){const c=document.createElement('canvas');c.width=c.height=2;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,2,2);return [key,c];}
     if(typeof src==='object')return [key,labelTexture(src)];
-    const img=new Image();img.src=src;await img.decode();return [key,img];
+    const img=new Image();img.src=src;
+    try{
+      await img.decode();
+      if(src.startsWith('/api/media/')&&((img.width&(img.width-1))||(img.height&(img.height-1)))){
+        const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d'),k=Math.min(1024/img.width,1024/img.height);
+        g.fillStyle='#f0ede3';g.fillRect(0,0,1024,1024);g.drawImage(img,(1024-img.width*k)/2,(1024-img.height*k)/2,img.width*k,img.height*k);return [key,c];
+      }
+      return [key,img];
+    }catch(e){
+      if(!src.startsWith('/api/media/'))throw e;
+      return [key,labelTexture({label:'이미지를 불러올 수 없습니다',en:'DCM AWARDS'})];
+    }
   }));
   return Object.fromEntries(entries);
 }

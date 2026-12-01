@@ -39,3 +39,8 @@
 @media(max-width:600px){.hero-actions{gap:18px}.hero-actions .enter-main{height:57px;min-width:158px;font-size:21px;padding:0 20px}.enter-main .ico{width:23px;height:23px}.park-link{font-size:13px}.park-link .ico{width:18px;height:18px}}
 @media(max-height:470px) and (orientation:landscape){.tour-top{padding:5px 8px}.tour-bottom{align-items:flex-end;padding:0 8px 5px;gap:3px}.avatar-strip{align-self:flex-end;width:auto}.avatar-strip button{min-width:51px;min-height:37px}.touch-pad{bottom:10px}.walk-next{min-height:33px;padding:6px 10px}.chat-head{padding:8px 12px}.chat-head h2{font-size:21px}#chat-form{padding:5px 8px}}
 
+
+.rear-pins{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;padding:7px 0 10px;border-bottom:1px dashed #bcc5af;width:100%}.rear-pins .plan-pin{font-size:12px;padding:5px 7px;background:#e7eddf;color:#344836}
+.floorplan:has(.rear-pins){height:auto;min-height:240px;padding-block:8px;gap:4px}.net-opt{display:block;margin-top:5px}.net-opt input{accent-color:#47604a}.help-list small{display:block;color:#647365}
+#garden-image{display:block;max-width:100%;max-height:270px;margin:16px auto;object-fit:contain}#garden-image[hidden]{display:none}#garden-body{white-space:pre-line}
+#catalog-change:not([hidden]){position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#273b32;color:white;padding:10px 16px;z-index:22;border-radius:6px;font-size:14px}#catalog-change button{color:white;text-decoration:underline}

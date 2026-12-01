@@ -1,3 +1,4 @@
+import {defaultContent} from './content-model.js';
 const qs=(s)=>document.querySelector(s);
 const many=(s)=>Array.from(document.querySelectorAll(s));
 const icons={
@@ -28,7 +29,7 @@ function icon(el,name){
 }
 many('[data-icon]').forEach(el=>icon(el,el.dataset.icon));
 const artDialog=qs('#art-dialog'),mapDialog=qs('#map-dialog'),helpDialog=qs('#help-dialog');
-const tourPanel=qs('#tour'),page=qs('#page');let works=[],selected=0,filter='전체',tour=null,pending=null,turn=0,slide=0,noticeTimer;
+const tourPanel=qs('#tour'),page=qs('#page');let works=[],garden=null,contentVersion=-1,selected=0,filter='전체',tour=null,pending=null,turn=0,slide=0,noticeTimer;
 let ambient=null,noiseSource=null,soundEnabled=false;
 function notice(msg){clearTimeout(noticeTimer);qs('#notice').textContent=msg;if(msg)noticeTimer=setTimeout(()=>qs('#notice').textContent='',3400);}
 async function audioPlay(){
@@ -54,7 +55,24 @@ function setNav(){const c=qs('#collection').getBoundingClientRect();const atWork
   qs('#nworks').classList.toggle('selected',atWorks);qs('#nhome').classList.toggle('selected',!atWorks);
   for(const [el,on] of [[qs('#nworks'),atWorks],[qs('#nhome'),!atWorks]]){if(on)el.setAttribute('aria-current','location');else el.removeAttribute('aria-current');}
 }window.addEventListener('scroll',setNav,{passive:true});setNav();
-const exp=fetch('./exhibition.json').then(r=>{if(!r.ok)throw Error('catalog');return r.json();}).then(d=>{works=d.works;renderFilters();renderWorks();return d;});
+async function exhibition(){
+  let d;
+  try{const res=await fetch('/api/exhibit');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;}
+  catch{const base=await fetch('/exhibition.json');if(!base.ok)throw Error('catalog');d=defaultContent(await base.json());}
+  works=d.works;garden=d.garden;
+  for(const b of many('[data-zone]'))b.textContent=garden.zones[b.dataset.zone].name;
+  qs('.collection-note').textContent=works.every(w=>w.sample)?'공간 시안을 위해 제작한 예시 작품입니다.':'DCM 어워즈 전시 작품을 만나보세요.';
+  renderFilters();renderWorks();return d;
+}
+const exp=exhibition();
+async function checkEdition(){
+  if(document.hidden||contentVersion<0)return;
+  try{const r=await fetch('/api/exhibit',{headers:{'If-None-Match':'"exhibit-'+contentVersion+'"'}});
+    if(r.status===200&&(await r.json()).version>contentVersion)qs('#catalog-change').hidden=false;
+  }catch{}
+}
+setInterval(checkEdition,60000);window.addEventListener('pageshow',e=>{if(e.persisted)checkEdition();});
+qs('#refresh-edition').addEventListener('click',()=>location.reload());
 exp.catch(()=>{qs('#work-list').textContent='도록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';});
 function renderFilters(){const menu=qs('#filters');menu.replaceChildren();
   for(const k of ['전체',...new Set(works.map(w=>w.kind))]){
@@ -76,19 +94,26 @@ function renderWorks(){
 function showArt(id){
   const i=works.findIndex(w=>w.id===id);if(i<0)return;selected=i;const w=works[i];
   qs('#art-img').src=w.image;qs('#art-img').alt=w.alt;qs('#art-title').textContent=w.title;qs('#art-en').textContent=w.en;qs('#art-count').textContent='WORK '+w.no+' / '+String(works.length).padStart(2,'0');
-  qs('#art-kind').textContent=w.kind;qs('#art-desc').textContent=w.description;
+  qs('#art-dialog .sample').hidden=!w.sample;qs('#art-kind').textContent=w.kind;qs('#art-desc').textContent=w.description;
   tour?.resetInput();if(!artDialog.open)artDialog.showModal();
 }
 qs('#art-next').addEventListener('click',()=>showArt(works[(selected+1)%works.length].id));
 qs('#art-prev').addEventListener('click',()=>showArt(works[(selected+works.length-1)%works.length].id));
 many('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 for(const d of many('dialog')){d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});}
+function showGarden(id){
+  const z=garden?.zones?.[id];if(!z?.published)return;
+  const d=qs('#garden-dialog');qs('#garden-name').textContent=z.name;qs('#garden-title').textContent=z.headline;
+  qs('#garden-body').textContent=z.text;const im=qs('#garden-image');im.hidden=!z.image;
+  if(z.image){im.src=z.image;im.alt=z.headline;}else im.removeAttribute('src');
+  tour?.resetInput();d.showModal();
+}
 function openMap(){tour?.resetInput();mapDialog.showModal();}
 many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-help]').forEach(b=>b.addEventListener('click',()=>{tour?.resetInput();helpDialog.showModal();}));
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js'),exp]).then(([lib])=>lib.createTour(works,{openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js'),exp]).then(([lib])=>lib.createTour(works,{garden,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){
