@@ -1,0 +1,5 @@
+fonttools
+lxml
+Pillow
+PyMuPDF
+reportlab

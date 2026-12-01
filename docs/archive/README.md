@@ -1,0 +1,34 @@
+# 버전별 소스와 운영 매뉴얼
+
+현재 전시는 **v6.0**입니다. [최신 소스](../../gallery/) · [10쪽 운영 매뉴얼](../DCM_Gallery_Operator_Guide_KO.pdf) · [v6.0 실행용 ZIP](../../downloads/DCM_Awards_Park_v6.zip)
+
+## 전시 개발 기록
+
+각 링크는 해당 시점의 파일 전체를 엽니다. 이 기록의 11개 소스 트리는 원래 전시 프로젝트에 저장된 각 버전과 Git 트리 해시가 일치합니다. 같은 버전이 여러 줄인 경우 그 버전 안에서 수정한 순서입니다.
+
+| 순서 | 전시 버전 | 변경 내용 | 해당 시점의 소스 |
+| ---: | --- | --- | --- |
+| 1 | v1 | 겨울 전시의 첫 시안과 로컬 서버 실험 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/8993e5da471439a5964c100dd1db3fb3a862eb1f) |
+| 2 | v2.0 | 공원·공유 아바타와 실시간 전시장 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/2baf2f50a28895c54fb192117bebbb86a348cbce) |
+| 3 | v2.0 | 세로 화면의 3인칭 시점 조정 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/b17f6ba0c9131746a829c74f32647bf62e77bb4f) |
+| 4 | v2.1 | 착석 동기화와 공원 보행 보완 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/09112b20622e30a8716e814f13e929c2c81daf29) |
+| 5 | v3.0 | 둘레길 전시 및 작품·정원 운영 도입 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/490c828a640628fb2bb7e4feb461e614de3ebe48) |
+| 6 | v3.0 | 관람객 위치 전송과 동작 보간 개선 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/eb0f1fdd61e1a24b16de279e10bea4e317c48cd1) |
+| 7 | v3.0 | 둘레길·정원과 현장 운영 흐름 정리 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/b0f2e4cfbdd6c9814172672a213cb7d4fe211fd8) |
+| 8 | v4.0 | 운영 로그인·배경음악·백업 도입 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/5903cb90ece76c77a19f68c3be6408e5cce5f285) |
+| 9 | v4.0 | 작품 배치와 미니맵·운영 화면 보완 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/70dcc845929a00c48ef1ed70cbedf611d8d7cc67) |
+| 10 | v5.0 | 투표권·수상 발표와 전시장 정원 설정 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/2ee4f3c775a929d1c9f4ed16b53a976f4a4c2926) |
+| 11 | v6.0 | 전시장 안 투표함·클릭 이동·세계대 언약 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/51b0363e9acfb589e645606d332de9de9768fe77) |
+
+## 이전 매뉴얼과 배포 파일
+
+| 자료 | 수록 내용 |
+| --- | --- |
+| [v1 초기 설계서](../DCM_Awards_Design_KO.pdf) | 겨울 파빌리온의 건축 시안, 평면과 관람 동선, 작품 도록 및 초기 개발 계획 |
+| [v2.1 실행용 ZIP](../../downloads/DCM_Awards_Park_v2_1.zip) | 배포 당시 보관한 공원·아바타 버전의 원본 ZIP |
+| [v3 운영 매뉴얼](DCM_Gallery_Operator_Guide_v3_KO.pdf) | 4쪽. 작품 게시, 둘레길과 공원 운영, 백업·인수인계 |
+| [v4 운영 매뉴얼](DCM_Gallery_Operator_Guide_v4_KO.pdf) | 5쪽. 운영 로그인, 작품·배경음악 관리, 백업과 이전 |
+| [v5 운영 매뉴얼](DCM_Gallery_Operator_Guide_v5_KO.pdf) | 9쪽. 투표 회차, 투표권, 수상자 확정, 정원 및 행사 리허설 |
+| [v6 운영 매뉴얼](../DCM_Gallery_Operator_Guide_KO.pdf) | 10쪽. 전시장 안 투표함, 벤치 묵상과 세계대 언약 편집, 운영·복구 절차, API 인수인계 |
+
+v3와 v5 PDF는 당시 온라인 안내와 조판 스크립트로 다시 생성했습니다. v4와 v6 PDF 및 v2.1 ZIP은 보관본을 실었습니다. v6 ZIP은 현재 소스에서 다시 빌드하고 배포용 ZIP과 파일 내용이 바이트 단위로 일치하는지 확인했습니다. [PDF 제작 원고](../build/README.md)

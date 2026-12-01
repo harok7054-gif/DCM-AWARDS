@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "edition": {
+    "id": "dcm-winter-preview",
+    "name": "DCM 어워즈",
+    "title": "눈과 빛 사이",
+    "season": "겨울 기획전",
+    "status": "design_preview",
+    "sample": true
+  },
+  "works": [
+    {
+      "id": "threshold",
+      "no": "01",
+      "title": "빛의 문턱",
+      "en": "Threshold of Light",
+      "kind": "회화",
+      "image": "assets/work-01.webp",
+      "description": "낮은 아치 너머로 둥근 빛이 떠오릅니다. 여러 겹의 황토색 사이에 남겨 둔 빈자리가, 문을 지나기 직전의 고요를 담습니다.",
+      "alt": "황토색과 살구색이 겹친 화면 중앙의 밝은 아치와 둥근 해",
+      "wall": "back",
+      "offset": -5.1
+    },
+    {
+      "id": "winter-breath",
+      "no": "02",
+      "title": "겨울의 숨",
+      "en": "A Winter Breath",
+      "kind": "판화",
+      "image": "assets/work-02.webp",
+      "description": "짙은 남빛 위에 고사리의 가느다란 잎맥이 남았습니다. 겨울에도 사라지지 않는 생명의 흔적을 청사진의 색으로 풀어낸 작품입니다.",
+      "alt": "짙은 남빛 종이에 밝은 고사리 한 줄기가 사선으로 놓인 작품",
+      "wall": "back",
+      "offset": 0
+    },
+    {
+      "id": "solitary-tree",
+      "no": "03",
+      "title": "흰 들판의 나무",
+      "en": "A Tree in the Snow",
+      "kind": "사진",
+      "image": "assets/work-03.webp",
+      "description": "눈 덮인 벌판에 선 나무 한 그루와 긴 그림자를 마주합니다. 비워 둔 하늘과 설원 사이에서 작은 존재가 차지하는 자리를 바라봅니다.",
+      "alt": "옅은 분홍빛 하늘 아래 흰 눈밭에 홀로 선 나무",
+      "wall": "back",
+      "offset": 5.1
+    },
+    {
+      "id": "star-forest",
+      "no": "04",
+      "title": "별이 닿는 숲",
+      "en": "Where the Star Rests",
+      "kind": "회화",
+      "image": "assets/work-04.webp",
+      "description": "겹겹의 푸른 능선 위에서 작은 별 하나가 길을 밝힙니다. 눈이 어둠에 익숙해질수록 숲의 여러 깊이가 드러납니다.",
+      "alt": "청록의 숲 능선 위로 작은 별이 빛나는 밤 풍경",
+      "wall": "right",
+      "offset": -2.6
+    },
+    {
+      "id": "gathered-stones",
+      "no": "05",
+      "title": "함께 놓인 돌",
+      "en": "Stones Together",
+      "kind": "그래픽",
+      "image": "assets/work-05.webp",
+      "description": "형태와 색이 다른 세 개의 돌을 하나의 화면에 포개었습니다. 서로를 조금씩 받쳐 주는 단순한 구성이 공동체의 모습을 떠올리게 합니다.",
+      "alt": "크림색 종이 위에 올리브색과 황갈색의 돌 모양이 겹친 콜라주",
+      "wall": "right",
+      "offset": 2.35
+    },
+    {
+      "id": "dove",
+      "no": "06",
+      "title": "평화의 날갯짓",
+      "en": "Wings of Peace",
+      "kind": "판화",
+      "image": "assets/work-06.webp",
+      "description": "따뜻한 벽돌색 위를 흰 새가 가로지릅니다. 날개 사이의 가느다란 선들을 따라가며 평화를 향해 나아가는 움직임을 읽어 보세요.",
+      "alt": "벽돌색과 주황색 면 위로 흰 비둘기가 날개를 펴고 나는 판화",
+      "wall": "left",
+      "offset": 0.4
+    }
+  ]
+}

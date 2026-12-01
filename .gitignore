@@ -1,11 +1,7 @@
-.venv/
-__pycache__/
-*.pyc
-*.sqlite3
-*.sqlite3-wal
-*.sqlite3-shm
-.DS_Store
-
-dist/
 .room-data/
-web/downloads/
+.env
+.env.*
+__pycache__/
+.venv/
+.DS_Store
+docs/build/output/
