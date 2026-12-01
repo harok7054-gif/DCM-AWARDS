@@ -2,10 +2,11 @@ const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);
 const localTime=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
-export function makeRoom({readPose,changed,admitted,resetInput,focus}){
+export function makeRoom({readPose,changed,admitted,seated,resetInput,focus}){
   const dialog=$('#chat-dialog'),log=$('#chat-log'),input=$('#chat-input'),form=$('#chat-form'),send=$('#chat-send');
   let epoch=0,timer=0,running=false,credentials=null,busy=false,mode='off',place='hall',lastPose='',after=0,unread=0;
-  let pendingStand=false,wave=0,jump=0,peerMap=new Map(),messages=new Map(),sending=false;
+  let postureRevision=0,ackRevision=0,desiredPosture=null,wake=false;
+  let wave=0,jump=0,peerMap=new Map(),messages=new Map(),sending=false;
   const roomState=$('#room-state'),chatState=$('#chat-state'),badge=$('#chat-badge');
   function setMode(value,count){
     mode=value;const name=credentials?guestName(credentials.slot):'';
@@ -14,7 +15,7 @@ export function makeRoom({readPose,changed,admitted,resetInput,focus}){
     send.disabled=mode!=='live'||sending||!input.value.trim();
   }
   async function api(name,payload={},token=credentials?.token){
-    const resp=await fetch('/api/room/'+name,{method:'POST',headers:{'content-type':'application/json',...(token?{'X-Gallery-Token':token}:{})},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(8500)});
+    const resp=await fetch('/api/room/'+name,{method:'POST',headers:{'content-type':'application/json',...(token?{'X-Gallery-Token':token}:{})},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(15000)});
     let data;try{data=await resp.json();}catch{throw Error('unavailable');}
     if(!resp.ok)throw Error(data.error||'unavailable');return data;
   }
@@ -46,13 +47,21 @@ export function makeRoom({readPose,changed,admitted,resetInput,focus}){
       if(!credentials){
         const reply=await api('join',{place},null);
         if(generation!==epoch){void api('leave',{},reply.token).catch(()=>{});return;}
-        credentials=reply;lastPose='';admitted(reply.slot);changed();
+        credentials=reply;lastPose='';ackRevision=0;
+        if(desiredPosture?.kind==='stand'){desiredPosture=null;postureRevision=0;}
+        admitted(reply.slot);changed();
       }
-      const pose=readPose(),signature=JSON.stringify(pose),sendPose=signature!==lastPose||pendingStand||wave||jump;
-      const currentWave=wave,currentJump=jump,stand=pendingStand;
-      const data=await api('sync',{after,...(sendPose?{pose:{...pose,wave:Boolean(wave),jump:Boolean(jump)},stand}: {})});
+      const intent=desiredPosture&&desiredPosture.revision>ackRevision?desiredPosture:null;
+      const pose=readPose(),signature=JSON.stringify(pose),sendPose=signature!==lastPose||Boolean(intent)||wave||jump;
+      const currentWave=wave,currentJump=jump;
+      const data=await api('sync',{after,postureRevision,...(intent?{postureChange:intent}:{}),
+        ...(sendPose?{pose:{...pose,wave:Boolean(wave),jump:Boolean(jump)}}:{})});
       if(generation!==epoch)return;
-      if(sendPose){lastPose=signature;if(wave===currentWave)wave=0;if(jump===currentJump)jump=0;if(stand)pendingStand=false;}
+      if(sendPose){lastPose=signature;if(wave===currentWave)wave=0;if(jump===currentJump)jump=0;}
+      if(intent&&intent===desiredPosture&&data.posture?.revision===intent.revision){
+        ackRevision=intent.revision;
+        if(intent.kind==='sit')seated(data.posture);
+      }
       const next=new Map(),now=performance.now();
       for(const p of data.peers){
         if(p.uid===credentials.uid)continue;const old=peerMap.get(p.uid);
@@ -69,17 +78,20 @@ export function makeRoom({readPose,changed,admitted,resetInput,focus}){
       if(peerMap.size){peerMap.clear();changed();}
       setMode(e.message==='full'?'full':'retry');
     }finally{
-      if(generation===epoch){busy=false;schedule(mode==='live'?(peerMap.size||readPose().walking?450:1350):(mode==='full'?5000:3200));}
+      if(generation===epoch){
+        busy=false;const immediate=wake&&mode==='live';wake=false;
+        schedule(immediate?0:mode==='live'?(peerMap.size||readPose().walking?450:1350):(mode==='full'?5000:3200));
+      }
     }
   }
-  function poke(){if(running&&!busy)schedule(0);}
+  function poke(){if(!running)return;if(busy)wake=true;else schedule(0);}
   function open(){
     if(!running||dialog.open)return;resetInput();dialog.showModal();unread=0;badge.hidden=true;
     displayMessages();log.scrollTop=log.scrollHeight;input.focus({preventScroll:true});
   }
   function stop(){
     const old=credentials;epoch++;running=false;busy=false;clearTimeout(timer);credentials=null;
-    peerMap.clear();pendingStand=false;wave=jump=0;lastPose='';after=unread=0;messages.clear();input.value='';sending=false;
+    peerMap.clear();desiredPosture=null;postureRevision=ackRevision=0;wake=false;wave=jump=0;lastPose='';after=unread=0;messages.clear();input.value='';sending=false;
     if(dialog.open)dialog.close();badge.hidden=true;$('#chat-error').textContent='';setMode('off',0);
     if(old){const url='/api/room/leave',data=JSON.stringify({token:old.token});
       if(!navigator.sendBeacon?.(url,new Blob([data],{type:'application/json'})))fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:data,keepalive:true}).catch(()=>{});
@@ -102,8 +114,7 @@ export function makeRoom({readPose,changed,admitted,resetInput,focus}){
   window.addEventListener('pagehide',stop);
   return {start(where){if(running)return;place=where;running=true;epoch++;displayMessages();setMode('joining',0);schedule(0);},stop,open,
     peers:()=>[...peerMap.values()],slot:()=>credentials?.slot||1,
-    signal(what){if(what==='wave')wave++;if(what==='jump')jump++;if(what==='stand')pendingStand=true;poke();},
-    async sit(p){if(!credentials||mode!=='live')return null;const g=epoch;const result=await api('sit',p);return g===epoch?result:null;},
-    live:()=>mode==='live'};
+    signal(what){if(what==='wave')wave++;if(what==='jump')jump++;poke();},
+    setPosture(kind,origin){desiredPosture={...origin,kind,revision:++postureRevision};poke();}
+  };
 }
-

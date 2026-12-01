@@ -1,5 +1,6 @@
 // The build injects the asset index and archive recipe above this handler.
-function decode64(s){const raw=atob(s),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;}
+let sourceArchive;
+function decode64(s){if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(s);const raw=atob(s),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;}
 export default {async fetch(request,env){
   const path=new URL(request.url).pathname;
   if(path.startsWith('/api/room/')){
@@ -8,8 +9,8 @@ export default {async fetch(request,env){
   const head=request.method==='HEAD';
   if(!head&&request.method!=='GET')return new Response(null,{status:405});
   if(path==='/downloads/DCM_Awards_Demo.zip'){
-    const parts=head?null:ZIP_PARTS.map(piece=>decode64(piece.ref?FILES[piece.ref][1]:piece.data));
-    return new Response(head?null:new Blob(parts),{headers:{'content-type':'application/zip','content-length':String(ZIP_SIZE),'content-disposition':'attachment; filename="DCM_Awards_Demo.zip"','cache-control':'private, no-cache'}});
+    if(!head&&!sourceArchive)sourceArchive=new Blob(ZIP_PARTS.map(piece=>decode64(piece.ref?FILES[piece.ref][1]:piece.data)));
+    return new Response(head?null:sourceArchive,{headers:{'content-type':'application/zip','content-length':String(ZIP_SIZE),'content-disposition':'attachment; filename="DCM_Awards_Park_v2_1.zip"','cache-control':'private, no-cache','x-content-type-options':'nosniff'}});
   }
   const asset=FILES[path==='/'?'/index.html':path];
   if(!Array.isArray(asset))return new Response('Not found',{status:404});

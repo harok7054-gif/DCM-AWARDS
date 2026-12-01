@@ -1,12 +1,28 @@
-import {canWalk, seats, viewpoints, nearestSeat} from '../web/layout.js';
+import {canWalk, viewpoints, nearbySeats} from '../web/layout.js';
 
 const activeFor=65000, maxMessageAge=30*60*1000;
-const selectVisitors='SELECT slot,uid,x,z,yaw,posture,seat,walking,wave,jump,seen FROM gallery_visitors WHERE seen>? ORDER BY slot';
+const selectVisitors='SELECT slot,uid,x,z,yaw,posture,seat,walking,wave,jump,seen,CASE WHEN token=? THEN posture_rev END AS ownRevision FROM gallery_visitors WHERE seen>? ORDER BY slot';
 const publicMessages='SELECT id,uid,slot,sent,body FROM gallery_messages';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const failure=(error,status)=>json({error},status);
 const xy=(p)=>Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=33.1&&p.z>=-26.1&&p.z<=36.1;
 const validYaw=y=>typeof y==='number'&&Number.isFinite(y)&&Math.abs(y)<=Math.PI+.001;
+// All candidates, including sitting on the ground, are ranked in the same write transaction.
+function applyPosture(stmt,token,now,cut,intent,revision){
+  const yaw=validYaw(intent.yaw)?intent.yaw:0;
+  const options=intent.kind==='sit'?nearbySeats(intent.x,intent.z).map((s,i)=>[i,s.id,'bench',s.x,s.z,s.yaw]):[];
+  options.push([options.length,null,intent.kind==='sit'?'ground':'stand',intent.x,intent.z,yaw]);
+  return stmt(`WITH options(priority,seat,posture,x,z,yaw) AS (VALUES ${options.map(()=>'(?,?,?,?,?,?)').join(',')}),
+    chosen AS (SELECT o.* FROM options o WHERE o.seat IS NULL OR NOT EXISTS
+      (SELECT 1 FROM gallery_visitors v WHERE v.seat=o.seat AND v.token<>?) ORDER BY o.priority LIMIT 1)
+    UPDATE gallery_visitors SET (posture,seat,x,z,yaw)=(SELECT posture,seat,x,z,yaw FROM chosen),
+      seen=?,walking=0,jump=0,posture_rev=COALESCE(?,posture_rev+1)
+    WHERE token=? AND seen>? AND (? IS NULL OR posture_rev<?)`,
+    ...options.flat(),token,now,revision,token,cut,revision,revision);
+}
+function clearExpiredSeats(stmt,cut){
+  return stmt('UPDATE gallery_visitors SET seat=NULL WHERE seat IS NOT NULL AND seen<=?',cut);
+}
 export async function roomRequest(request,db){
   const url=new URL(request.url),action=url.pathname.slice('/api/room/'.length);
   if(request.method!=='POST')return failure('method',405);
@@ -32,10 +48,13 @@ export async function roomRequest(request,db){
   }
   const token=request.headers.get('X-Gallery-Token')||p.token;
   if(typeof token!=='string'||token.length!==72)return failure('expired',401);
-  const self=await stmt('SELECT * FROM gallery_visitors WHERE token=? AND seen>?',token,cut).first();
-  if(!self)return failure('expired',401);
-  if(action==='leave'){await stmt('DELETE FROM gallery_visitors WHERE token=?',token).run();return json({ok:true});}
+  if(action==='leave'){
+    const result=await stmt('DELETE FROM gallery_visitors WHERE token=? AND seen>? RETURNING slot',token,cut).all();
+    return result.results.length?json({ok:true}):failure('expired',401);
+  }
   if(action==='chat'){
+    const self=await stmt('SELECT slot,uid FROM gallery_visitors WHERE token=? AND seen>?',token,cut).first();
+    if(!self)return failure('expired',401);
     const body=typeof p.body==='string'?p.body.trim():'';
     if(!body||[...body].length>180||typeof p.nonce!=='string'||!/^[a-zA-Z0-9-]{8,64}$/.test(p.nonce))return failure('invalid',400);
     const insert=stmt(`INSERT OR IGNORE INTO gallery_messages(uid,slot,nonce,sent,body)
@@ -48,27 +67,40 @@ export async function roomRequest(request,db){
     return found.results[0]?json({message:found.results[0]}):failure('slow',429);
   }
   if(action==='sit'){
+    // Compatibility for already-open tabs using the old dedicated seat endpoint.
     if(!xy(p)||!canWalk(p.x,p.z))return failure('position',400);
-    const [,existing]=await db.batch([stmt('DELETE FROM gallery_visitors WHERE seen<=?',cut),stmt('SELECT seat FROM gallery_visitors WHERE seat IS NOT NULL AND token<>?',token)]);
-    const spot=nearestSeat(p.x,p.z,new Set(existing.results.map(x=>x.seat)));
-    const posture=spot?'bench':'ground',seat=spot?.id??null,x=spot?.x??p.x,z=spot?.z??p.z,yaw=spot?.yaw??(validYaw(p.yaw)?p.yaw:0);
-    const reserved=await stmt(`UPDATE OR IGNORE gallery_visitors SET seen=?,posture=?,seat=?,x=?,z=?,yaw=?,walking=0,jump=0
-      WHERE token=? RETURNING slot`,now,posture,seat,x,z,yaw,token).all();
-    return reserved.results.length?json({posture,seat,x,z,yaw}):failure('occupied',409);
+    const results=await db.batch([clearExpiredSeats(stmt,cut),applyPosture(stmt,token,now,cut,{...p,kind:'sit'},null),
+      stmt('SELECT posture,seat,x,z,yaw FROM gallery_visitors WHERE token=? AND seen>?',token,cut)]);
+    const assigned=results.at(-1).results[0];return assigned?json(assigned):failure('expired',401);
   }
   if(action!=='sync')return failure('unknown',404);
-  const updates=[];
-  if(p.stand===true)updates.push(stmt("UPDATE gallery_visitors SET posture='stand',seat=NULL WHERE token=?",token));
-  const pose=p.pose;
+  const updates=[],intent=p.postureChange,pose=p.pose;
+  if(intent!=null){
+    if(!Number.isSafeInteger(intent.revision)||intent.revision<=0||!['sit','stand'].includes(intent.kind)||
+        !xy(intent)||!canWalk(intent.x,intent.z)||!validYaw(intent.yaw))return failure('position',400);
+    if(intent.kind==='sit')updates.push(clearExpiredSeats(stmt,cut));
+    updates.push(applyPosture(stmt,token,now,cut,intent,intent.revision));
+  }else if(p.stand===true){
+    updates.push(stmt("UPDATE gallery_visitors SET posture='stand',seat=NULL,posture_rev=posture_rev+1 WHERE token=? AND seen>?",token,cut));
+  }
   if(pose&&xy(pose)&&validYaw(pose.yaw)){
-    // A seated avatar's server-assigned position is authoritative until it stands.
-    const canMove=canWalk(pose.x,pose.z)&&(self.posture==='stand'||p.stand===true);
-    updates.push(stmt(`UPDATE gallery_visitors SET seen=?,x=?,z=?,yaw=?,walking=?,wave=?,jump=? WHERE token=?`,
-      now,canMove?pose.x:self.x,canMove?pose.z:self.z,pose.yaw,canMove&&pose.walking?1:0,
-      pose.wave===true?now:self.wave,pose.jump===true&&canMove?now:self.jump,token));
-  }else if(now-self.seen>10000)updates.push(stmt('UPDATE gallery_visitors SET seen=? WHERE token=?',now,token));
+    const free=canWalk(pose.x,pose.z)?1:0,rev=Number.isSafeInteger(p.postureRevision)?p.postureRevision:null;
+    updates.push(stmt(`UPDATE gallery_visitors SET seen=?,
+      x=CASE WHEN posture='stand' AND ? THEN ? ELSE x END,z=CASE WHEN posture='stand' AND ? THEN ? ELSE z END,
+      yaw=CASE WHEN ? THEN yaw ELSE ? END,walking=CASE WHEN posture='stand' THEN ? ELSE 0 END,
+      wave=CASE WHEN ? THEN ? ELSE wave END,jump=CASE WHEN posture='stand' AND ? THEN ? ELSE jump END
+      WHERE token=? AND seen>? AND (? IS NULL OR posture_rev=?)`,
+      now,free,pose.x,free,pose.z,intent?.kind==='sit'?1:0,pose.yaw,free&&pose.walking?1:0,
+      pose.wave===true?1:0,now,pose.jump===true?1:0,now,token,cut,rev,rev));
+  }else{
+    updates.push(stmt('UPDATE gallery_visitors SET seen=? WHERE token=? AND seen>? AND seen<?',now,token,cut,now-10000));
+  }
   const cursor=Number.isSafeInteger(p.after)?Math.max(0,p.after):0;
-  const result=await db.batch([...updates,stmt(selectVisitors,cut),stmt(publicMessages+' WHERE id>? AND sent>? ORDER BY id DESC LIMIT 50',cursor,now-maxMessageAge)]);
-  return json({peers:result.at(-2).results,messages:result.at(-1).results.reverse(),now});
+  // One D1 round trip handles posture, pose and the authoritative view of this room.
+  const result=await db.batch([...updates,stmt(selectVisitors,token,cut),stmt(publicMessages+' WHERE id>? AND sent>? ORDER BY id DESC LIMIT 50',cursor,now-maxMessageAge)]);
+  const visitors=result.at(-2).results,own=visitors.find(v=>v.ownRevision!=null);
+  if(!own)return failure('expired',401);
+  const posture={revision:own.ownRevision,posture:own.posture,seat:own.seat,x:own.x,z:own.z,yaw:own.yaw};
+  for(const visitor of visitors)delete visitor.ownRevision;
+  return json({peers:visitors,posture,messages:result.at(-1).results.reverse(),now});
 }
-

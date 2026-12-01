@@ -57,10 +57,12 @@ export function placeName(x,z){
   if(Math.abs(x)<4&&z>bounds.front-1&&z<12)return '미술관 입구';
   return '설원 공원';
 }
+export function nearbySeats(x,z){
+  const distance=s=>(s.x-x)**2+(s.z-z)**2;
+  return seats.filter(s=>distance(s)<1.85**2).sort((a,b)=>distance(a)-distance(b));
+}
 export function nearestSeat(x,z,occupied){
-  let nearest=null,limit=1.85;
-  for(const s of seats){const d=Math.hypot(x-s.x,z-s.z);if(!occupied.has(s.id)&&d<limit){nearest=s;limit=d;}}
-  return nearest;
+  return nearbySeats(x,z).find(s=>!occupied.has(s.id))??null;
 }
 export function standingSpot(seat){
   for(const delta of [0,.38,-.38,.78,-.78])for(const direction of [1,-1]){

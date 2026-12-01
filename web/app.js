@@ -115,9 +115,3 @@ many('[data-enter]').forEach(b=>b.addEventListener('click',()=>enter(b.dataset.e
 qs('#leave').addEventListener('click',leave);qs('#walk-next').addEventListener('click',()=>tour?.act());
 qs('#art-view').addEventListener('click',()=>enter('hall',works[selected].id));
 qs('#art-dialog').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();qs('#art-next').click();}if(e.key==='ArrowLeft'){e.preventDefault();qs('#art-prev').click();}});
-
-
-const sourceLink=qs('.download-source');
-fetch(sourceLink.href,{method:'HEAD'}).then(r=>{
-  if(r.ok&&!/text\/html/.test(r.headers.get('content-type')||''))sourceLink.hidden=false;
-}).catch(()=>{});

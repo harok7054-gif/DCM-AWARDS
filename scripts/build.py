@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import struct
+import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,7 +19,6 @@ def b64(data):
     return base64.b64encode(data).decode("ascii")
 
 def main():
-    entries = {}
     public = {}
     for f in sorted(WEB.rglob("*")):
         if not f.is_file() or "downloads" in f.relative_to(WEB).parts:
@@ -26,24 +26,8 @@ def main():
         data = f.read_bytes()
         url = "/" + f.relative_to(WEB).as_posix()
         public[url] = [MIME[f.suffix], b64(data), len(data)]
-        entries["web" + url] = data
-    for top in ["server", "scripts", "design", "drizzle"]:
-        for f in sorted((ROOT/top).rglob("*")):
-            if f.is_file() and "__pycache__" not in f.parts and f.suffix in {".md",".py",".js",".mjs",".sql",".json",".html",".txt"}:
-                entries[f.relative_to(ROOT).as_posix()] = f.read_bytes()
-    for name in ["README.md","package.json"]:
-        entries[name] = (ROOT/name).read_bytes()
-    entries[".openai/hosting.json"] = b'{"d1":"DB","r2":null}\n'
-    archive = io.BytesIO()
-    with zipfile.ZipFile(archive, "w") as zf:
-        for name,data in sorted(entries.items()):
-            ent = zipfile.ZipInfo(name,(2026,12,1,0,0,0))
-            ent.external_attr=0o100644<<16
-            ent.compress_type=zipfile.ZIP_STORED if Path(name).suffix in BINARY else zipfile.ZIP_DEFLATED
-            zf.writestr(ent,data)
-    raw=archive.getvalue()
-    DOWNLOAD.parent.mkdir(parents=True,exist_ok=True)
-    DOWNLOAD.write_bytes(raw)
+    subprocess.run(["node",str(ROOT/"scripts/source-zip.mjs"),str(DOWNLOAD)],check=True)
+    raw=DOWNLOAD.read_bytes()
     # Binary images already in the asset index are referenced in place, even in the ZIP.
     parts=[]
     last=0

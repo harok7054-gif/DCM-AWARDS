@@ -8,6 +8,13 @@
       "when": 1796119500000,
       "tag": "0000_gallery_visitors",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796119501000,
+      "tag": "0001_posture_revision",
+      "breakpoints": true
     }
   ]
 }

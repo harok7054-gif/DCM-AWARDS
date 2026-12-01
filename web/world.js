@@ -11,6 +11,7 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const shifted=(c,a,s,b,t)=>c.map((v,i)=>v+a[i]*s+b[i]*t);
 const rgb=hex=>[0,1,2].map(i=>parseInt(hex.slice(i*2,i*2+2),16)/255);
 const white=[1,1,1];
+const roofWidth=17.78,roofDepth=12.94;
 export function makeWorld(works) {
   const faces=[], art=[], materials={
     plain:null, entrysign:{sign:true},benchwood:'assets/benchwood.webp', charcoal:'assets/charcoal.webp',oak:'assets/oak.webp',floor:'assets/floor.webp',
@@ -37,7 +38,16 @@ export function makeWorld(works) {
   let seed=137;
   function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
   function tree(x,z,h,k,rot=0) {
-    panel([x,h*.5-.07,z],[Math.cos(rot),0,Math.sin(rot)],Y,h*.95,h,'birch'+k,white,[1,1],true);
+    const width=h*.95,axis=[Math.cos(rot),0,Math.sin(rot)];
+    // Keep the whole foliage card outside the scaled roof, including rotated branches.
+    const clearX=roofWidth*scalePlan/2+.70+Math.abs(axis[0])*width/2;
+    const clearZ=roofDepth*scalePlan/2+.70+Math.abs(axis[2])*width/2;
+    const overlapX=clearX-Math.abs(x),overlapZ=clearZ-Math.abs(z);
+    if(overlapX>0&&overlapZ>0){
+      if(overlapX<overlapZ)x=(x<0?-1:1)*clearX;
+      else z=(z<0?-1:1)*clearZ;
+    }
+    panel([x,h*.5-.07,z],axis,Y,width,h,'birch'+k,white,[1,1],true);
   }
   for(let i=0;i<102;i++) {
     const a=i*2.4, rad=44+rand()*13,h=3+rand()*6;
@@ -48,7 +58,7 @@ export function makeWorld(works) {
   const buildingStart=faces.length;
   box([0,-.022,0],17.56,.09,12.75,'plain','8c8c85');
   box([0,4.32,0],17.72,.29,12.89,'charcoal',white,[6,1]);
-  box([0,4.495,0],17.78,.075,12.94,'snow',white,[4,3]);
+  box([0,4.495,0],roofWidth,.075,roofDepth,'snow',white,[4,3]);
   const h=4.27,zf=6.20,zb=-6.20,xw=8.60;
   for(const s of [-1,1]){
     const mid=s*(xw+2.25)/2,width=xw-2.25;
