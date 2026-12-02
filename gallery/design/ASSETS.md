@@ -19,3 +19,5 @@ Use case: original fine art exhibition image composite for a winter Korean churc
 ## UPT 공연장과 지부 지도
 
 찬양팀의 얼굴과 무대 간판은 `design/make_upt_art.py`, 기타 반주인 **겨울 뜰의 찬양 연주**는 `design/make_upt_music.py`로 제작했습니다. 기타 반주는 여덟 마디의 창작 연주로 기본 재생되며 FFmpeg가 설치된 개발 환경에서 다시 생성할 수 있습니다. 지부 도형의 출처와 서울·부산 표시 면적은 [9지부 지도 제작 기록](MAP_SOURCE_KO.md)에 정리했습니다.
+
+[서쪽 야외공연장 제작 기록](UPT_COURT_KO.md)에 마로니에공원 참고 자료, 캐노피·원형 객석의 치수와 재료, 텍스처 재생성 방법을 정리했습니다.

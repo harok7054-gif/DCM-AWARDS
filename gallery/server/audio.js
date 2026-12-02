@@ -30,6 +30,14 @@ export async function uploadAudio(req,env){
   await env.DB.prepare('INSERT OR IGNORE INTO gallery_media_index(url) VALUES(?)').bind(url).run();
   return managementJSON({url},201);
 }
+export function audioByteRange(header,size){
+  const match=/^bytes=(\d*)-(\d*)$/.exec(header);
+  if(!match||(!match[1]&&!match[2])||!size)return null;
+  const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+  const end=match[1]&&match[2]?Math.min(Number(match[2]),size-1):size-1;
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start>=size||end<start)return null;
+  return {offset:start,length:end-start+1};
+}
 export async function serveAudio(req,env,path){
   if(!audioURL.test(path))return managementError('missing',404);
   if(!['GET','HEAD'].includes(req.method))return managementError('method',405);
@@ -39,11 +47,10 @@ export async function serveAudio(req,env,path){
   let range,status=200;
   const h=req.headers.get('range');
   if(h&&req.method==='GET'){
-    const m=/^bytes=(\d*)-(\d*)$/.exec(h),start=m?.[1],end=m?.[2];
-    let a,b;if(start){a=Number(start);b=end?Math.min(Number(end),size-1):size-1;}
-    else if(end){a=Math.max(0,size-Number(end));b=size-1;}
-    if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||b<a||a>=size)return new Response(null,{status:416,headers:{...headers,'Content-Range':'bytes */'+size}});
-    range={offset:a,length:b-a+1};status=206;headers['Content-Range']='bytes '+a+'-'+b+'/'+size;
+    range=audioByteRange(h,size);
+    if(!range)return new Response(null,{status:416,headers:{...headers,'Content-Range':'bytes */'+size}});
+    const a=range.offset,b=a+range.length-1;
+    status=206;headers['Content-Range']='bytes '+a+'-'+b+'/'+size;
   }
   headers['Content-Length']=String(range?.length??size);
   if(req.method==='HEAD')return new Response(null,{headers});

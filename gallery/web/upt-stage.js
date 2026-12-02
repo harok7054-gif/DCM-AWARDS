@@ -22,20 +22,22 @@ const addScaled=(a,b,k)=>a.map((v,i)=>v+b[i]*k);
 const rotate=(v,s,c)=>[c*v[0]+s*v[2],v[1],-s*v[0]+c*v[2]];
 const octagon=[[-.62,1],[.62,1],[1,.54],[1,-.54],[.62,-1],[-.62,-1],[-1,-.54],[-1,.54]];
 
-function polygon(faces, vertices, color, material='plain', lit=true){
+function polygon(faces, vertices, color, material='plain', lit=true, twoSided=false){
   const pts=vertices.length===3?[...vertices,vertices[2]]:vertices;
   const norm=unit(cross(sub(pts[1],pts[0]),sub(pts[2],pts[0])));
   const c=[0,1,2].map(axis=>pts.reduce((total,p)=>total+p[axis],0)/4);
   const light = lit ? .82 + .18*Math.max(0,.56*norm[2]+.79*norm[1]-.25*norm[0]) : 1;
   const tint=rgb(color).map(v=>v*light);
-  faces.push({c,norm,pts,mat:material,rep:[1,1],tint,twoSided:false,w:Math.max(.02,Math.hypot(...sub(pts[1],pts[0]))),outdoor:true});
+  faces.push({c,norm,pts,mat:material,rep:[1,1],tint,twoSided,w:Math.max(.02,Math.hypot(...sub(pts[1],pts[0]))),outdoor:true});
 }
 
 // Prisms share a flat front for painted facial details. The bevels remain visible in both renderers.
 function figure(faces, x=0, y=0, z=0, yaw=0, size=1){
   const s=Math.sin(yaw),c=Math.cos(yaw);
   const world=([a,b,d])=>[x+size*(c*a+s*d),y+size*b,z+size*(c*d-s*a)];
-  function quad(points,color,mat='plain',lit=true){polygon(faces,points.map(world),color,mat,lit);}
+  function quad(points,color,mat='plain',lit=true,twoSided=false){
+    polygon(faces,points.map(world),color,mat,lit,twoSided);
+  }
   // Group adjacent triangles on each convex cap so the fallback draws fewer surfaces.
   function cap(rim,color){
     for(let i=1;i<rim.length-1;i+=2)quad([rim[0],...rim.slice(i,i+3)],color);
@@ -194,39 +196,166 @@ function placeNewFaces(faces,start,stage){
   }
 }
 
+// Each wall section uses a physically sized crop of one small running-bond texture.
+// Its UV never exceeds one, including in the renderer's clamp-to-edge texture mode.
+function masonryBlock(panel,x,z,width,depth,bottom,top){
+  const height=top-bottom,mid=(top+bottom)/2;
+  const wall=(center,u,span,tint)=>{
+    const divisions=Math.ceil(span/2.20001),length=span/divisions;
+    for(let i=0;i<divisions;i++){
+      const offset=(i+.5)*length-span/2;
+      panel(addScaled(center,u,offset),u,Y,length,height,'uptMasonry',tint,[length/2.20,height/1.10]);
+    }
+  };
+  wall([x,mid,z+depth/2],X,width,'fff9ef');
+  wall([x,mid,z-depth/2],[-1,0,0],width,'d9d6d1');
+  wall([x+width/2,mid,z],[0,0,-1],depth,'e9e3dd');
+  wall([x-width/2,mid,z],[0,0,1],depth,'e1ded7');
+}
+
+function fabricCanopy(p){
+  // The perimeter lifts at its tie points. Two interior peaks and a low waist
+  // give the small shelter the profile of a tensioned membrane, even from its sides.
+  // Each entry gives x, back eave height, ridge height, front eave height, ridge z.
+  const stations=[
+    [-4.53,3.52,3.66,3.59,-.38],[-3.50,3.36,3.65,3.34,-.47],
+    [-2.36,3.40,3.97,3.23,-.38],[-1.32,3.45,4.30,3.23,-.27],
+    [-.30,3.38,3.79,3.30,-.33],[.78,3.32,3.60,3.35,-.47],
+    [2.00,3.37,3.82,3.37,-.47],[3.05,3.53,4.03,3.50,-.40],
+    [4.53,3.56,3.72,3.73,-.38]
+  ];
+  const bands=stations.map(([x,back,ridge,front,spine])=>{
+    const end=Math.abs(x)/4.53;
+    return [[x,back,-1.20+.12*(1-end)],[x,ridge,spine],[x,front,.99+.26*end*end]];
+  });
+  const lower=point=>[point[0],point[1]-.041,point[2]];
+  const backCloth=['e3ebe9','eaf0ed','e4eae9','e1eae7','e7efec','e3eae7','e8ede9','e2ebe8'];
+  const frontCloth=['ecf0e9','f1f2eb','f4f3eb','edf1e9','e9eee7','edf0ea','f1f2e9','edf0e9'];
+  function seam(a,b){
+    const dx=b[0]-a[0],dz=b[2]-a[2],width=.012/Math.hypot(dx,dz);
+    const edge=(v,side)=>[v[0]-side*dz*width,v[1]+.009,v[2]+side*dx*width];
+    p.quad([edge(a,1),edge(b,1),edge(b,-1),edge(a,-1)],'c3cdc7','plain',false);
+  }
+  for(let i=0;i<bands.length-1;i++){
+    const a=bands[i],b=bands[i+1];
+    for(let j=0;j<2;j++){
+      const upper=[a[j+1],b[j+1],b[j],a[j]];
+      // The two triangles follow different slopes around a peak and catch different light.
+      const cloth=(j?frontCloth:backCloth)[i];
+      for(const corners of [[0,1,2],[0,2,3]]){
+        const triangle=corners.map(k=>upper[k]);
+        p.quad(triangle,cloth,'plain',true,true);
+        p.quad(triangle.map(lower).reverse(),j?'d8dfd9':'d4ddd8','plain',false,true);
+      }
+    }
+    seam(a[1],b[1]);
+    p.quad([lower(a[2]),lower(b[2]),b[2],a[2]],'e3e7df');
+    p.quad([lower(b[0]),lower(a[0]),a[0],b[0]],'cbd2d0');
+  }
+  for(const end of [0,bands.length-1]){
+    for(let j=0;j<2;j++){
+      const a=bands[end][j],b=bands[end][j+1],edge=[lower(a),lower(b),b,a];
+      p.quad(end===0?edge:[...edge].reverse(),'d5dbd8');
+    }
+  }
+  // The light gauge ribs run under the light fabric and meet the rear steel yokes.
+  for(const i of [0,3,5,7,8]){
+    const row=bands[i].map(([x,y,z])=>[x,y-.064,z]);
+    p.rod(row[0],row[1],.028,.028,'8e9a98',5);
+    p.rod(row[1],row[2],.026,.026,'919d9b',5);
+    if(i>0&&i<8){
+      seam(bands[i][0],bands[i][1]);
+      seam(bands[i][1],bands[i][2]);
+    }
+  }
+}
+
 export function buildUptStage(faces,panel,box,materials,stage){
   const first=faces.length;
   materials.uptMarquee='assets/upt-marquee.webp';
+  materials.uptMasonry='assets/upt-masonry.webp';
   for(const face of ['bright','closed','glasses']) materials['uptFace'+face]='assets/upt-face-'+face+'.webp';
-  // Split the fascia and deck so the grain runs across the proscenium.
-  box([0,.175,0],8.78,.44,2.33,'benchwood','ad8c6d');
-  box([0,deck-.027,0],8.84,.054,2.35,'oak','d8bd95',[5,2]);
-  box([0,.325,1.164],8.75,.035,.028,'plain','e7c68c');
-  for(const x of [-3.77,-1.9,0,1.9,3.77])box([x,.166,1.166],.026,.255,.018,'plain','755d4c');
-  box([0,1.69,-1.055],8.45,2.55,.16,'plain','294846');
-  box([0,1.76,-.958],6.6,2.36,.050,'plain','355652');
+  const frame=figure(faces);
+  // The low clay plinth and its thin limestone coping stay within the original platform.
+  masonryBlock(panel,0,0,8.79,2.30,-.053,.344);
+  box([0,.347,0],8.82,.046,2.32,'plain','c5ba9f');
+  box([0,deck-.030,0],8.84,.060,2.35,'oak','e7d1aa',[4,1]);
+  for(const x of [-3.47,-1.74,1.74,3.47]){
+    panel([x,.246,1.152],X,Y,.162,.051,'plain','544e46');
+    panel([x,.247,1.156],X,Y,.124,.024,'plain','edd4a1');
+  }
+
+  // Only the small piers and the shoulders of the stage are brick. Visitors see
+  // the park through the pavilion from each of the twenty audience positions.
   for(const side of [-1,1]){
-    box([side*4.14,1.63,-.88],.16,2.68,.28,'benchwood','d4b184');
-    for(let i=0;i<4;i++){
-      const x=side*(3.33+i*.168),h=2.36-i*.20;
-      box([x,.46+h/2,-.939],.062,h,.075,'benchwood',i%2?'b19364':'c6ab7f');
-    }
-    box([side*3.97,.735,.57],.45,.64,.38,'plain','344444');
-    const speaker=figure(faces,side*3.97,.735,.767);
-    speaker.oval(0,-.064,.006,.143,.145,'53625e');speaker.oval(0,-.062,.010,.079,.08,'3a4a48');
-    speaker.oval(0,.164,.006,.052,.051,'b09c75');
+    const x=side*3.98;
+    masonryBlock(panel,x,-.71,.64,.64,deck,1.235);
+    box([x,1.255,-.71],.69,.061,.69,'plain','c9c6b8');
+    box([x,1.289,-.71],.60,.017,.59,'snow','f1eee2');
+    box([x,1.320,-.71],.225,.060,.21,'plain','77817d');
+    const root=[x,1.324,-.71];
+    frame.rod(root,[side*4.40,3.50,-1.085],.074,.056,'748280',7);
+    frame.rod(root,[side*4.47,3.50,1.13],.081,.061,'687776',7);
+    frame.rod([side*4.18,2.39,.19],[side*4.29,3.40,-.75],.036,.031,'98a39c',5);
+    box([side*3.94,deck+.259,.55],.42,.51,.34,'plain','39474a');
+    const speaker=figure(faces,side*3.94,deck+.267,.726);
+    speaker.oval(0,-.044,.005,.139,.140,'5d6968');
+    speaker.oval(0,-.044,.009,.084,.083,'39474a');
+    speaker.oval(0,.144,.006,.043,.043,'aa9c7e');
   }
-  box([0,2.969,-.70],8.80,.15,.94,'benchwood','a88965');
-  box([0,3.066,-.70],8.84,.049,.98,'snow','f3f1e8');
-  for(const x of [-3.05,-1.61,0,1.61,3.05]){
-    box([x,2.86,-.285],.22,.09,.17,'plain','827351');
-    panel([x,2.81,-.273],X,[0,.27,-.963],.18,.14,'plain','ffe8af',[1,1],true);
+  for(const [x,high] of [[-1.32,4.25],[3.05,3.96]]){
+    frame.rod([x,deck,-1.096],[x,high,-.41],.044,.030,'7d8984',5);
   }
-  box([0,2.54,-.902],3.74,.73,.10,'plain','b99b69');
-  panel([0,2.54,-.845],X,Y,3.66,.68,'uptMarquee');
+  fabricCanopy(frame);
+  box([0,3.32,-.55],8.29,.080,.085,'plain','72807c');
+  for(const x of [-3.08,-1.62,0,1.62,3.08]){
+    box([x,3.237,-.52],.061,.092,.073,'plain','746f64');
+    frame.rod([x,3.21,-.535],[x,3.076,-.365],.083,.116,'4e5856',7);
+    frame.rod([x,3.080,-.370],[x,3.062,-.349],.095,.090,'ffecc3',7);
+  }
+  // Suspend the legible heritage plaque while preserving open sightlines behind the group.
+  for(const x of [-1.40,1.40])box([x,3.143,-.60],.033,.330,.035,'plain','7d806d');
+  box([0,2.79,-.61],3.40,.592,.089,'plain','a98d62');
+  panel([0,2.79,-.560],X,Y,3.34,.540,'uptMarquee');
   if(stage.target)faces.at(-1).target=stage.target;
-  for(const a of uptPerformers)performer(faces,a);
+  for(const singer of uptPerformers)performer(faces,singer);
   placeNewFaces(faces,first,stage);
+}
+
+/** Paint the flush fan of paving, then place the free-standing stools at world-space chair centres. */
+export function buildUptAudience(faces,panel,box,materials,stage,chairs){
+  materials.uptFanPaving='assets/upt-fan-paving.webp';
+  materials.uptSeatTop='assets/upt-seat-top.webp';
+  const first=faces.length;
+  panel([0,-.021,3.69],X,[0,0,-1],14.50,7.94,'uptFanPaving');
+  placeNewFaces(faces,first,stage);
+
+  const segments=16;
+  const circle=Array.from({length:segments},(_,i)=>[Math.sin(tau*i/segments),Math.cos(tau*i/segments)]);
+  const limestone=['96998a','9b9e91','a4a595','adae9e','b6b5a3','bfbba9'];
+  const ground=stage.y||0;
+  for(const chair of chairs){
+    const radius=chair.width/2;
+    const yaw=chair.yaw||0,c=Math.cos(yaw),s=Math.sin(yaw);
+    const stool=figure(faces,chair.x,0,chair.z,yaw);
+    const point=(i,r,y)=>[circle[i][0]*r,y,circle[i][1]*r];
+    function roundWall(r0,y0,r1,y1,stone){
+      for(let i=0;i<segments;i++){
+        const j=(i+1)%segments;
+        const normal=tau*(i+.5)/segments+yaw;
+        const daylight=(1+.73*Math.sin(normal)+.67*Math.cos(normal))*.50;
+        const color=stone?limestone[Math.round(daylight*(limestone.length-1))]:'ae8052';
+        stool.quad([point(i,r0,y0),point(j,r0,y0),point(j,r1,y1),point(i,r1,y1)],color);
+      }
+    }
+    const top=chair.seat;
+    roundWall(radius*.716,ground-.028,radius*.759,top-.077,true);
+    roundWall(radius*.921,top-.077,radius*.985,top-.002,false);
+    // The one planar seat top carries its fine grain, bevel and fasteners. The skirt
+    // and the stone pedestal are individually modeled to retain a round side view.
+    panel([chair.x,top,chair.z],[c,0,-s],[-s,0,-c],radius*2,radius*2,'uptSeatTop');
+    faces.at(-1).outdoor=true;
+  }
 }
 
 export function uptPerformanceVisible(stage,camera){

@@ -1,7 +1,7 @@
-import {buildParkCharacters} from './keeper-models.js?rev=dcm7';
-import {benches,keeper,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm7';
-import {concertChairs,districtCourt,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm7';
-import {buildUptStage} from './upt-stage.js?rev=dcm7';
+import {buildParkCharacters} from './keeper-models.js?rev=dcm8.0';
+import {benches,keeper,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm8.0';
+import {concertChairs,concertApproach,districtCourt,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.0';
+import {buildUptStage,buildUptAudience} from './upt-stage.js?rev=dcm8.0';
 const X=[1,0,0],Y=[0,1,0],NZ=[0,0,-1];
 const hex=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
 export function buildPark(faces,panel,box,materials,garden={}){
@@ -98,16 +98,20 @@ export function buildPark(faces,panel,box,materials,garden={}){
     }
   }
   buildUptStage(faces,panel,box,materials,uptStage);
-  paving(0,-12.35,9.3,4.26,'bdb6a4');
-  for(const chair of concertChairs){
-    const {x,z,seat:h}=chair;
-    box([x,h-.055,z],chair.width,.11,chair.depth,'benchwood','e5bb89');
-    for(const side of [-1,1]){
-      box([x+side*.23,h/2-.04,z],.065,h-.08,.36,'plain','4c5d54');
-      box([x+side*.23,h+.14,z-.197],.052,.33,.052,'plain','54635a');
-    }
-    box([x,h+.29,z-.199],.59,.20,.065,'benchwood','c49a70');
+  buildUptAudience(faces,panel,box,materials,uptStage,concertChairs);
+  // Continuous stone path around the north side of the watchtower, clear of its rails.
+  const entryEdges=concertApproach.map(([x,z],i,points)=>{
+    const a=points[Math.max(0,i-1)],b=points[Math.min(i+1,points.length-1)];
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+    return [[x-dz*.83,-.025,z+dx*.83],[x+dz*.83,-.025,z-dx*.83]];
+  });
+  for(let i=1;i<entryEdges.length;i++){
+    const [a,b]=entryEdges[i-1],[c,d]=entryEdges[i];facet([a,c,d,b],i%2?'c8c1af':'c5bfad');
   }
+  materials.concertWaymark={plaque:'← UPT 공연장',sub:'WEST  /  OPEN-AIR STAGE'};
+  box([-17.35,.63,5.47],.12,1.3,.13,'benchwood','a48d6c');
+  box([-17.35,1.32,5.47],1.98,.55,.12,'benchwood','9a7e5e');
+  panel([-17.35,1.32,5.54],X,Y,1.88,.47,'concertWaymark');
   const {x:cx,z:cz,width:cw,depth:cd}=districtCourt;
   materials.districtMosaic='assets/district-map.webp';
   materials.districtSign={plaque:'9지부의 뜰',sub:'DCM  /  DISTRICT COURT'};
@@ -138,11 +142,12 @@ export function buildPark(faces,panel,box,materials,garden={}){
   for(const side of [-1,1])for(let i=0;i<7;i++){
     let x=side*(22+random()*2.8);const z=-17+i*3.5;
     if(onDistrictCourt(x,z,2.15))x+=12.4;
+    if(side<0&&z>2.5&&z<10.5)x=-39.3;
     spruce(x,z,2.5+random()*2.4);
   }
   if(garden.planting!==false)for(let i=0;i<34;i++){
     const side=i%2?1:-1,z=-20+(i%11)*2.6;
-    const x=side*(20.8+random()*1.4),h=.39+random()*.42;if(!onDistrictCourt(x,z,.55)&&Math.abs(z-1.88)>1.05)grass(x,z,h);
+    const x=side*(20.8+random()*1.4),h=.39+random()*.42;if(!(x<0&&z>4.8)&&!onDistrictCourt(x,z,.55)&&Math.abs(z-1.88)>1.05)grass(x,z,h);
   }
   if(garden.lights!==false){
     for(let i=10;i<trail.length-4;i+=7){

@@ -1,4 +1,4 @@
-import {youtubeVideoId} from './venue-settings.js?rev=dcm7';
+import {youtubeVideoId} from './venue-settings.js?rev=dcm8.0';
 
 let youtubeApi;
 function loadYouTube(){

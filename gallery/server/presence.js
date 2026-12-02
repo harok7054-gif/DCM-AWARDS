@@ -20,16 +20,17 @@ export async function presenceStream(req,db){
   let first=await roomSample(db);
   if(!first.some(r=>r.uid===viewer.uid)){roomSamples.delete(db);first=await roomSample(db);}
   const requested=Number(url.searchParams.get('after'));let after=Number.isSafeInteger(requested)?Math.max(0,requested):0;
-  let rows=first,previous=new Map(),n=0,cancelled=false,lastWrite=0;
+  let rows=first,previous=new Map(),n=0,quiet=0,cancelled=false,lastWrite=0;
   const encoder=new TextEncoder();
   const stream=new ReadableStream({
     async pull(controller){
       try{
         // Return data or a heartbeat from each pull. The sample count bounds DB reads per request.
         while(!cancelled){
-          if(n){const moving=rows.some(v=>v.walking);await new Promise(ok=>setTimeout(ok,moving?150:280));if(cancelled)return;rows=await roomSample(db);}
+          if(n>=20){controller.close();return;}
+          if(n){const moving=rows.some(v=>v.walking);await new Promise(ok=>setTimeout(ok,moving?150:Math.min(720,280+quiet*55)));if(cancelled)return;rows=await roomSample(db);}
           const now=Date.now();
-          if(!rows.some(v=>v.uid===viewer.uid)||n>=20){controller.close();return;}
+          if(!rows.some(v=>v.uid===viewer.uid)){controller.close();return;}
           const next=new Map(),changes=[];
           for(const r of rows){if(r.uid===viewer.uid)continue;const {latestChat,...v}=r;
             const sig=[v.x,v.z,v.height,v.yaw,v.posture,v.seat,v.walking,v.wave,v.jump].join('|');
@@ -41,6 +42,7 @@ export async function presenceStream(req,db){
             messages=query.results.reverse();after=Math.max(after,rows[0].latestChat,messages.at(-1)?.id||0);
           }
           const gone=[...previous.keys()].filter(id=>!next.has(id));previous=next;n++;
+          quiet=changes.length||messages.length||gone.length?0:quiet+1;
           if(changes.length||messages.length||gone.length||now-lastWrite>1500||n===1){
             const packet={now,changes,gone};if(messages.length)packet.messages=messages;if(n===1)packet.full=true;
             controller.enqueue(encoder.encode(JSON.stringify(packet)+'\n'));lastWrite=now;return;

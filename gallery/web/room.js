@@ -1,5 +1,5 @@
-import {makePresenceFeed} from './presence.js?rev=dcm7';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm7';
+import {makePresenceFeed} from './presence.js?rev=dcm8.0';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.0';
 const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);
@@ -7,6 +7,7 @@ const localTime=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit'
 export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,resetInput,focus}){
   const dialog=$('#chat-dialog'),log=$('#chat-log'),input=$('#chat-input'),form=$('#chat-form'),send=$('#chat-send');
   let epoch=0,timer=0,running=false,credentials=null,busy=false,mode='off',place='hall',lastPose='',after=0,unread=0;
+  let suspended=false;
   let postureRevision=0,ackRevision=0,desiredPosture=null,wake=false;
   let motionUntil=0,signalCursor=0,serverRTT=0,lastContact=0,lastHeartbeat=0,flagDirect=null,closed=false;
   let wave=0,jump=0,peerMap=new Map(),messages=new Map(),sending=false;
@@ -72,9 +73,9 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     if(dirty){messages=new Map([...messages].sort((a,b)=>a[0]-b[0]).slice(-50));displayMessages();}
     badge.hidden=!unread;badge.textContent=String(Math.min(99,unread));
   }
-  function schedule(ms){clearTimeout(timer);if(running)timer=setTimeout(poll,ms);}
+  function schedule(ms){clearTimeout(timer);if(running&&!closed&&!suspended)timer=setTimeout(poll,ms);}
   async function poll(){
-    if(busy||!running||closed)return;busy=true;const generation=epoch,start=performance.now();
+    if(busy||!running||closed||suspended)return;busy=true;const generation=epoch,start=performance.now();
     try{
       if(!credentials){
         const reply=await api('join',{place,direct:fast.enabled()},null);
@@ -91,7 +92,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
       const compact=feed.active&&lastPacket>0&&sent-lastPacket<1800&&lastRoster>0&&sent-lastRoster<2400&&!intent;
       const data=await api('sync',{after,postureRevision,heartbeat,compact,wantSignals:enabled&&!compact,afterSignal:signalCursor,...(flagDirect!==enabled?{direct:enabled}:{}),...(intent?{postureChange:intent}:{}),
         ...(sendPose?{pose:{...pose,wave:Boolean(wave),jump:Boolean(jump)}}:{})});
-      if(generation!==epoch)return;
+      if(generation!==epoch||suspended)return;
       serverRTT=Math.round(performance.now()-sent);lastContact=performance.now();flagDirect=enabled;if(sendPose||heartbeat)lastHeartbeat=lastContact;
       if(sendPose){lastPose=signature;if(wave===currentWave)wave=0;if(jump===currentJump)jump=0;}
       if(intent&&intent===desiredPosture&&data.posture?.revision===intent.revision){
@@ -108,23 +109,23 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
         if(next.size!==peerMap.size)changed();peerMap=next;
       }
       const signals=data.signals||[];if(signals.length)signalCursor=signals.at(-1).id;
-      fast.update(credentials.uid,data.peers,signals);
-      const otherCount=data.peers.length-1;feed.want(otherCount>fast.count()&&!document.hidden?credentials.token:'');
+      if(!document.hidden)fast.update(credentials.uid,data.peers,signals);
+      const otherCount=data.peers.length-1;feed.want(otherCount>fast.count()&&!document.hidden&&!suspended?credentials.token:'');
       addMessages(data.messages,mode!=='live',true,data.now);setMode('live',data.peers.length);
     }catch(e){
       if(generation!==epoch)return;
       if(e.message==='removed'){closed=true;credentials=null;fast.reset();feed.stop();peerMap.clear();changed();setMode('removed',0);return;}
-      if(e.message==='expired'){credentials=null;lastPose='';fast.reset();feed.stop();signalCursor=0;}
+      if(e.message==='expired'){wake=true;credentials=null;lastPose='';fast.reset();feed.stop();signalCursor=0;}
       if(peerMap.size&&(!credentials||performance.now()-lastContact>15000)){peerMap.clear();changed();}
       setMode(e.message==='full'?'full':'retry');
     }finally{
       if(generation===epoch){
-        busy=false;const immediate=wake&&mode==='live';wake=false;
+        busy=false;const immediate=wake&&(mode==='live'||!credentials&&mode==='retry');wake=false;
         if(!closed)schedule(immediate?0:mode==='live'?pollWait({peers:peerMap.size,walking:readPose().walking||performance.now()<motionUntil,direct:fast.count(),stream:feed.active,hidden:document.hidden},performance.now()-start):(mode==='full'?5000:2200));
       }
     }
   }
-  function poke(){if(!running)return;if(busy)wake=true;else schedule(0);}
+  function poke(){if(!running||closed||suspended||document.hidden)return;if(busy)wake=true;else schedule(0);}
   function open(){
     if(!running||dialog.open)return;resetInput();dialog.showModal();unread=0;badge.hidden=true;
     displayMessages();log.scrollTop=log.scrollHeight;input.focus({preventScroll:true});
@@ -157,7 +158,19 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     directOption.addEventListener('change',()=>{try{localStorage.setItem('dcm-direct',directOption.checked?'on':'off');}catch{}
       if(!directOption.checked)fast.reset();poke();telemetry();});
   }
-  window.addEventListener('pagehide',stop);
+  function visibility(){
+    if(!running||closed)return;
+    if(document.hidden){feed.stop();lastRoster=lastPacket=latestFeed=0;clearTimeout(timer);schedule(15000);}
+    else{lastRoster=0;poke();}
+  }
+  document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('pagehide',e=>{
+    if(!e.persisted){stop();return;}
+    suspended=true;clearTimeout(timer);feed.stop();fast.reset();lastRoster=lastPacket=latestFeed=0;
+  });
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted){suspended=false;lastRoster=0;lastPose='';poke();}
+  });
   return {start(where){if(running)return;place=where;running=true;epoch++;displayMessages();setMode('joining',0);schedule(0);},stop,open,
     tick:t=>fast.tick(t),moving(t){const start=t>motionUntil;motionUntil=t+320;if(start)poke();},peers:()=>[...peerMap.values()],slot:()=>credentials?.slot||1,uid:()=>credentials?.uid,
     signal(what){if(what==='wave')wave++;if(what==='jump')jump++;poke();},

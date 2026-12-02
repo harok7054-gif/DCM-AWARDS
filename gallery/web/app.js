@@ -1,18 +1,18 @@
-import {makeConcertPlayer} from './concert-player.js?rev=dcm7';
-import {makeDistrictBoard} from './district-board.js?rev=dcm7';
-import {defaultConcert,branchLabels} from './venue-settings.js?rev=dcm7';
-import {mountAwards} from './award-panel.js?rev=dcm7';
-import {makeReadingRoom} from './reading-room.js?rev=dcm7';
-import {exhibitPosition} from './placements.js?rev=dcm7';
-import {bounds} from './layout.js?rev=dcm7';
-import {makeMusicPlayer} from './music.js?rev=dcm7';
-import {defaultContent,starterReadings} from './content-model.js?rev=dcm7';
+import {makeConcertPlayer} from './concert-player.js?rev=dcm8.0';
+import {makeDistrictBoard} from './district-board.js?rev=dcm8.0';
+import {defaultConcert,branchLabels} from './venue-settings.js?rev=dcm8.0';
+import {mountAwards} from './award-panel.js?rev=dcm8.0';
+import {makeReadingRoom} from './reading-room.js?rev=dcm8.0';
+import {exhibitPosition} from './placements.js?rev=dcm8.0';
+import {bounds} from './layout.js?rev=dcm8.0';
+import {makeMusicPlayer} from './music.js?rev=dcm8.0';
+import {defaultContent,starterReadings} from './content-model.js?rev=dcm8.0';
 const qs=(s)=>document.querySelector(s);
 // A previous homepage can outlive a deployment in a browser or intermediary cache.
-if(!qs('#district-dialog')){
+if(!qs('#move-stick')){
   const target=new URL(location.href);
-  if(target.searchParams.get('dcm_page')!=='dcm7'){
-    target.searchParams.set('dcm_page','dcm7');location.replace(target.href);
+  if(target.searchParams.get('dcm_page')!=='dcm8.0'){
+    target.searchParams.set('dcm_page','dcm8.0');location.replace(target.href);
   }
 } else {
 const many=(s)=>Array.from(document.querySelectorAll(s));
@@ -90,6 +90,7 @@ async function startRegular(){
 }
 function venueChanged(inside,district){
   board.place(district);
+  if(inside||district)void checkEdition();
   if(inside===inConcert)return;
   inConcert=inside;
   if(inside)pauseRegular();
@@ -157,8 +158,13 @@ async function checkEdition(){
     const banner=qs('#catalog-change');if(banner)banner.hidden=JSON.stringify([d.works,d.garden,d.music])===catalogIdentity;
   }catch{}finally{checkPending=false;}
 }
-let lastLobbyCheck=0;
-setInterval(()=>{if(!tourPanel.hidden||Date.now()-lastLobbyCheck>=60000){if(tourPanel.hidden)lastLobbyCheck=Date.now();void checkEdition();}},5000);
+let lastPassiveCheck=0;
+setInterval(()=>{
+  if(document.hidden)return;
+  if(inConcert||!qs('#district-news-button').hidden||qs('#district-dialog').open||Date.now()-lastPassiveCheck>=(tourPanel.hidden?60000:30000)){
+    lastPassiveCheck=Date.now();void checkEdition();
+  }
+},5000);
 window.addEventListener('focus',checkEdition);window.addEventListener('pageshow',e=>{if(e.persisted)void checkEdition();});
 qs('#refresh-edition')?.addEventListener('click',()=>location.reload());
 exp.catch(()=>{qs('#work-list').textContent='도록을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';});
@@ -207,20 +213,29 @@ function showGarden(id){
   if(z.image){im.src=z.image;im.alt=z.headline;}else im.removeAttribute('src');
   tour?.resetInput();d.showModal();
 }
+const bottomHud=qs('.tour-bottom');
+new ResizeObserver(()=>{
+  if(!tourPanel.hidden)tourPanel.style.setProperty('--hud-height',Math.ceil(bottomHud.getBoundingClientRect().height)+'px');
+}).observe(bottomHud);
 const miniToggle=qs('#mini-toggle');
-miniToggle.onclick=()=>{const body=qs('#mini-content');body.hidden=!body.hidden;qs('#mini-panel').classList.toggle('folded',body.hidden);
-  miniToggle.setAttribute('aria-expanded',String(!body.hidden));miniToggle.setAttribute('aria-label',body.hidden?'미니맵 펼치기':'미니맵 접기');miniToggle.textContent=body.hidden?'+':'−';};
+function foldMinimap(folded){const body=qs('#mini-content');body.hidden=folded;qs('#mini-panel').classList.toggle('folded',body.hidden);
+  miniToggle.setAttribute('aria-expanded',String(!body.hidden));miniToggle.setAttribute('aria-label',body.hidden?'미니맵 펼치기':'미니맵 접기');miniToggle.textContent=body.hidden?'+':'−';}
+const smallScreen=matchMedia('(max-width:850px), (pointer:coarse)');
+foldMinimap(smallScreen.matches);
+smallScreen.addEventListener('change',e=>foldMinimap(e.matches));
+miniToggle.onclick=()=>foldMinimap(!qs('#mini-content').hidden);
 function openMap(){tour?.resetInput();mapDialog.showModal();}
 many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-help]').forEach(b=>b.addEventListener('click',()=>{tour?.resetInput();helpDialog.showModal();}));
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm7'),exp]).then(([lib])=>lib.createTour(works,{garden,venueChanged,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm8.0'),exp]).then(([lib])=>lib.createTour(works,{garden,venueChanged,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){
   const warm=()=>{prepareTour().catch(()=>{});};
-  for(const event of ['pointerenter','focus','touchstart'])button.addEventListener(event,warm,{once:true,passive:true});
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches)button.addEventListener('pointerenter',warm,{once:true,passive:true});
+  button.addEventListener('focus',warm,{once:true});
 }
 async function enter(place,workId=null,districtId=null){
   const opening=tourPanel.hidden,serial=++turn;

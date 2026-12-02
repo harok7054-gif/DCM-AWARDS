@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {openDatabase} from '../server/local.mjs';
 import {roomRequest} from '../server/room.js';
-import {canWalk,nearestSeat,routeTo,standingSpot,viewpoints} from '../web/layout.js';
-import {atConcert,concertChairs,courtPoint,courtUV,districtCourt,uptStage} from '../web/venue-layout.js';
+import {canWalk,nearestSeat,routeTo,standingSpot,trailPoints,gazebo,viewpoints} from '../web/layout.js';
+import {atConcert,concertApproach,concertChairs,onUptPlatform,courtPoint,courtUV,districtCourt,uptStage} from '../web/venue-layout.js';
 import {districtAtUV,districts} from '../web/district-map.js';
 import {blankBranchNews,branchLabels,youtubeVideoId} from '../web/venue-settings.js';
 import {drawUptPerformance,uptPerformers} from '../web/upt-stage.js';
@@ -28,6 +28,15 @@ assert.ok(g1.length&&g2.length);assert.notDeepEqual(g1,g2);assert.deepEqual(stil
 const world=makeWorld([]),tile=world.faces.find(f=>f.mat==='districtMosaic');
 assert.equal(tile.w,districtCourt.width);assert.equal(tile.h,districtCourt.depth);
 assert.ok(tile.pts[0][0]<tile.pts[1][0]&&tile.pts[0][2]>tile.pts[3][2]);
+assert.deepEqual([1,2].map(row=>concertChairs.filter(c=>c.row===row).length),[8,12]);
+assert.ok(uptStage.x<gazebo.x-12&&atConcert(viewpoints.upt.x,viewpoints.upt.z));
+assert.ok(trailPoints().every(([x,z])=>!atConcert(x,z))&&!atConcert(gazebo.x,gazebo.z));
+for(const [x,z] of [[0,-9.05],[0,-12.35],[-3.6,-10.97]])assert.ok(canWalk(x,z));
+assert.ok(onUptPlatform(uptStage.x,uptStage.z+3.8)&&!onUptPlatform(uptStage.x+2,uptStage.z));
+for(let i=1;i<concertApproach.length;i++){
+  const a=concertApproach[i-1],b=concertApproach[i];
+  for(let t=0;t<=1;t+=.04)assert.ok(canWalk(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t));
+}
 const seats=new Set(),db=await openDatabase();
 async function room(action,data,token){
   const result=await roomRequest(new Request('https://gallery.test/api/room/'+action,{method:'POST',headers:token?{'X-Gallery-Token':token}:{},body:JSON.stringify(data)}),db);
@@ -40,7 +49,8 @@ try{
     assert.ok(routeTo(viewpoints.loop.x,viewpoints.loop.z,p).length);
     assert.equal(nearestSeat(p.x,p.z,new Set()).id,chair.id);
     const result=await room('sit',{...p,yaw:Math.PI},guests[i].token);
-    assert.equal(result.seat,chair.id);assert.equal(result.yaw,Math.PI);seats.add(result.seat);
+    assert.equal(result.seat,chair.id);assert.ok(Math.abs(result.yaw-chair.yaw)<.001);
+    assert.ok(Math.abs(Math.hypot(chair.x-uptStage.x,chair.z-uptStage.z)-(chair.row===1?4:6.4))<.001);seats.add(result.seat);
   }));
   assert.equal(seats.size,20);
   const late=await room('join',{place:'upt'}),expected=standingSpot(concertChairs[0]);

@@ -1,4 +1,4 @@
-import {concertChairs,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm7';
+import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm8.0';
 // Horizontal dimensions and positions are in metres. Positive z points into the park.
 export const scalePlan = Math.sqrt(1.5);
 const halfWidth = 8.6 * scalePlan, halfDepth = 6.2 * scalePlan;
@@ -7,7 +7,7 @@ export const placeLabels={hall:'DCM 어워즈 홀',gazebo:'감람나무 망대',
 export const ballotBox={x:0,z:0,halfX:.53,halfZ:.43};
 export const keeper={x:-17.65,z:11.25,y:.16,yaw:1.19,name:'망대를 지키는 파수꾼'};
 export const viewpoints = {
-  upt:{x:1.03,z:-14.18,yaw:Math.PI,pitch:.045},
+  upt:{x:uptStage.x+7.35,z:uptStage.z,yaw:-Math.PI/2,pitch:-.18},
   districts:{x:districtCourt.x,z:districtCourt.z+5.45,yaw:0,pitch:-.55},
   hall:{x:0,z:3.4,yaw:0,pitch:.07},
   door:{x:0,z:10.7,yaw:0,pitch:.07},
@@ -74,7 +74,7 @@ export const gardenPlaces={
   east:{x:18,z:-8.7,label:'동쪽 눈꽃 마당'}
 };
 export function benchAt(x,z,radius=0){
-  return seatSurfaces.find(b=>hits(x,z,b.x-b.width/2,b.x+b.width/2,b.z-b.depth/2,b.z+b.depth/2,radius));
+  return seatSurfaces.find(b=>b.concert?Math.hypot(x-b.x,z-b.z)<b.width/2+radius:hits(x,z,b.x-b.width/2,b.x+b.width/2,b.z-b.depth/2,b.z+b.depth/2,radius));
 }
 export const benchHeight=b=>b.id==='gazebo'?b.seat+.16:b.seat;
 export function supportY(x,z){const b=benchAt(x,z,.165);return b?benchHeight(b):floorY(x,z);}
@@ -123,7 +123,10 @@ export function nearestSeat(x,z,occupied){
 }
 export function standingSpot(seat){
   if(seat.concert){
-    for(const delta of [.58,-.58,.78,-.78])if(canWalk(seat.x+delta,seat.z))return {x:seat.x+delta,z:seat.z};
+    for(const distance of [.63,-.63,.80,-.80]){
+      const x=seat.x-distance*Math.sin(seat.yaw),z=seat.z+distance*Math.cos(seat.yaw);
+      if(canWalk(x,z))return {x,z};
+    }
   }
   for(const delta of [0,.38,-.38,.78,-.78])for(const direction of [1,-1]){
     const x=seat.x+delta,z=seat.z-Math.cos(seat.yaw)*direction*.98;

@@ -1,5 +1,5 @@
-import {bounds,parkBounds,trailPoints,creekZ,creekHalf,benches,gazebo,bridge,gardenPlaces} from './layout.js?rev=dcm7';
-import {concertChairs,districtCourt,uptStage} from './venue-layout.js?rev=dcm7';
+import {bounds,parkBounds,trailPoints,creekZ,creekHalf,benches,gazebo,bridge,gardenPlaces} from './layout.js?rev=dcm8.0';
+import {concertChairs,concertApproach,districtCourt,uptStage} from './venue-layout.js?rev=dcm8.0';
 // North stays at the top. Metres on both axes use the same drawing scale.
 export function mapPoint(x,z){
   return [12+(x-parkBounds.left)*2.35,104+(z-(parkBounds.front+parkBounds.back)/2)*2.35];
@@ -26,12 +26,13 @@ export function createMinimap(canvas,world){
   rect(gazebo.x,gazebo.z,4.4,4.4,'#837b63');
   rect(0,0,1.25,1.05,'#936731');
   for(const b of benches)rect(b.x,b.z,b.width,b.depth,'#837b63');
-  rect(uptStage.x,uptStage.z,uptStage.width,uptStage.depth,'#3a6359');
-  for(const chair of concertChairs)rect(chair.x,chair.z,.67,.44,'#986e43');
+  line(concertApproach,'#c0ae90',3);
+  rect(uptStage.x,uptStage.z,uptStage.depth,uptStage.width,'#3a6359');
+  for(const chair of concertChairs){const [x,y]=mapPoint(chair.x,chair.z);g.beginPath();g.arc(x,y,1.05,0,Math.PI*2);g.fillStyle='#986e43';g.fill();}
   rect(districtCourt.x,districtCourt.z,districtCourt.width,districtCourt.depth,'#b0cfcb');
   line([[15.5,1.88],[22,1.88]],'#bfab8b',2);
   g.textAlign='center';g.font='600 6px sans-serif';g.fillStyle='#263e36';
-  const [tx,ty]=mapPoint(-6,-10.6);g.fillText('UPT',tx,ty);
+  const [tx,ty]=mapPoint(uptStage.x+1,uptStage.z-7);g.fillText('UPT',tx,ty);
   const [dx,dy]=mapPoint(districtCourt.x,districtCourt.z);g.fillText('9지부',dx,dy+2);
   for(const p of Object.values(gardenPlaces)){const [x,y]=mapPoint(p.x,p.z);g.fillStyle='#72907b';g.beginPath();g.arc(x,y,3,0,Math.PI*2);g.fill();}
   for(const a of world.art){const [x,y]=mapPoint(a.c[0],a.c[2]);g.fillStyle='#ab6942';g.fillRect(x-1.7,y-1.7,3.4,3.4);}

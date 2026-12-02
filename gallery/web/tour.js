@@ -1,16 +1,17 @@
-import {createMinimap} from './minimap.js?rev=dcm7';
-import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm7';
-import {makeSpeechLayer} from './speech.js?rev=dcm7';
-import {makeWorld} from './world.js?rev=dcm7';
-import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm7';
-import {makeRenderer} from './renderer.js?rev=dcm7';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm7';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm7';
-import {displayed} from './peer-link.js?rev=dcm7';
-import {makeRoom} from './room.js?rev=dcm7';
-import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm7';
-import {districtAtUV,districts} from './district-map.js?rev=dcm7';
-import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm7';
+import {bindJoystick} from './joystick.js?rev=dcm8.0';
+import {createMinimap} from './minimap.js?rev=dcm8.0';
+import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.0';
+import {makeSpeechLayer} from './speech.js?rev=dcm8.0';
+import {makeWorld} from './world.js?rev=dcm8.0';
+import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.0';
+import {makeRenderer} from './renderer.js?rev=dcm8.0';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.0';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.0';
+import {displayed} from './peer-link.js?rev=dcm8.0';
+import {makeRoom} from './room.js?rev=dcm8.0';
+import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.0';
+import {districtAtUV,districts} from './district-map.js?rev=dcm8.0';
+import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.0';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -40,7 +41,8 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   let feet=placeFeet(player.x,player.z),travelX=0,travelZ=0,networkYaw=player.yaw;
   const dialogOpen=()=>!!document.querySelector('dialog[open]');
   const focus=()=>canvas.focus({preventScroll:true});
-  const resetInput=()=>{keys.clear();route=[];destination=null;finishFacing=false;stalled=0;pointer=null;walking=false;dirty=true;};
+  let stick,axes={side:0,forward:0};
+  const resetInput=()=>{stick?.reset();keys.clear();route=[];destination=null;finishFacing=false;stalled=0;pointer=null;walking=false;dirty=true;};
   const networkPose=()=>({x:+player.x.toFixed(2),z:+player.z.toFixed(2),height:+feet.y.toFixed(3),
     yaw:+Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw)).toFixed(3),walking});
   const room=makeRoom({readPose:networkPose,readDirect:()=>{
@@ -128,11 +130,14 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const eye=ground+(seat?seat.seat+.90:1.64)+lift;
     if(!third)return {...player,y:eye};
     const sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
-    const shoulder=Math.min(.225,.22*canvas.clientWidth/Math.max(1,canvas.clientHeight));
+    const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
+    const nearStage=limit((13-Math.hypot(player.x-uptStage.x,player.z-uptStage.z))/4,0,1);
+    const shoulder=Math.min(.225,.22*aspect)*(1-.55*nearStage);
+    const range=4.12+nearStage*(limit(4.9/Math.max(.35,aspect),6.1,12)-4.12);
     const cameraPitch=limit(player.pitch-.17,-.97,.66);
     const focal=ground+(seat?seat.seat+.58:1.20)+lift;
     let last=0;
-    for(let d=.12;d<=4.12;d+=.12){
+    for(let d=.12;d<=range;d+=.12){
       const x=player.x-sn*d+cs*d*shoulder,z=player.z+cs*d+sn*d*shoulder,y=focal-Math.tan(cameraPitch)*d+.17;
       const ceiling=inside(x,z)?3.94:(Math.abs(x+18)<2.9&&Math.abs(z-11.1)<2.9?2.93:Infinity);
       if(!architecturalClear(x,z,.11)||y<floorY(x,z)+.24||y>ceiling)break;last=d;
@@ -142,7 +147,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   }
   function frame(t){
     if(!active)return;
-    const dt=Math.min(.52,Math.max(0,(t-(previous||t))/1000));previous=t;
+    const dt=Math.min(.12,Math.max(0,(t-(previous||t))/1000));previous=t;
     let moving=false;travelX=travelZ=0;
     if(!dialogOpen()&&!document.hidden){
       if(route.length&&!seat){
@@ -150,13 +155,13 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
         if(d<.085){route.shift();if(!route.length){if(finishFacing){player.yaw=viewpoints.hall.yaw;player.pitch=viewpoints.hall.pitch;}finishFacing=false;dirty=true;}}
         else {player.yaw+=angleDelta(player.yaw,Math.atan2(dx,-dz))*Math.min(1,dt*5);player.pitch+=(.025-player.pitch)*dt*3;moving=move(dx/d*step,dz/d*step);}
       }
-      if(keys.size){
-        const fw=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
-        const side=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
+      if(keys.size||axes.forward||axes.side){
+        const fw=axes.forward+Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
+        const side=axes.side+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
         const rot=Number(keys.has('e'))-Number(keys.has('q'));
         if(rot){player.yaw+=rot*dt*1.6;dirty=true;}
         const norm=Math.hypot(fw,side);
-        if(norm){const k=dt*3.65/norm,s=Math.sin(player.yaw),c=Math.cos(player.yaw);moving=move(k*(fw*s+side*c),k*(-fw*c+side*s))||moving;}
+        if(norm){const k=dt*3.65/Math.max(1,norm),s=Math.sin(player.yaw),c=Math.cos(player.yaw);moving=move(k*(fw*s+side*c),k*(-fw*c+side*s))||moving;}
       }
     }
     const beforeY=feet.y;
@@ -246,24 +251,23 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   });
   window.addEventListener('keyup',e=>keys.delete(tourKey(e)));window.addEventListener('blur',resetInput);
   document.addEventListener('visibilitychange',()=>{resetInput();previous=0;if(active&&!document.hidden)room.signal('pose');});
-  window.addEventListener('resize',()=>{dirty=true;});
+  window.addEventListener('resize',()=>{resetInput();dirty=true;});
   for(const b of document.querySelectorAll('[data-gesture]'))b.addEventListener('click',()=>command(b.dataset.gesture));
-  for(const b of document.querySelectorAll('[data-move]')){
-    b.addEventListener('pointerdown',e=>{e.preventDefault();route=[];keys.add(b.dataset.move);b.setPointerCapture(e.pointerId);});
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>keys.delete(b.dataset.move));
-  }
+  stick=bindJoystick(qs('#move-stick'),value=>{axes=value;},()=>{
+    route=[];destination=null;finishFacing=false;stalled=0;dirty=true;
+  });
   canvas.addEventListener('pointerdown',e=>{
     if(!active||pointer||e.button!==0)return;focus();canvas.setPointerCapture(e.pointerId);
     pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,drag:false};route=[];finishFacing=false;stalled=0;
   });
   canvas.addEventListener('pointermove',e=>{
-    if(!pointer||pointer.id!==e.pointerId)return;if(Math.hypot(e.clientX-pointer.sx,e.clientY-pointer.sy)>4)pointer.drag=true;
+    if(!pointer||pointer.id!==e.pointerId)return;if(Math.hypot(e.clientX-pointer.sx,e.clientY-pointer.sy)>(e.pointerType==='touch'?9:4))pointer.drag=true;
     if(pointer.drag){player.yaw+=(e.clientX-pointer.x)*.004;player.pitch=limit(player.pitch-(e.clientY-pointer.y)*.0035,-.84,.82);dirty=true;}
     pointer.x=e.clientX;pointer.y=e.clientY;
   });
   canvas.addEventListener('pointerup',e=>{
     if(!pointer||pointer.id!==e.pointerId)return;
-    if(!pointer.drag){
+    if(!pointer.drag&&!axes.forward&&!axes.side){
       const r=canvas.getBoundingClientRect(),t=performance.now();
       const hit=sceneTarget(world,camera(t),2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height,r.width/r.height);
       if(hit?.type==='art'){selected=hit.id;resetInput();openArt(hit.id);}
@@ -279,7 +283,8 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     }
     pointer=null;
   });
-  canvas.addEventListener('pointercancel',()=>{pointer=null;});
+  for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(pointer?.id===e.pointerId)pointer=null;});
+  canvas.addEventListener('webglcontextrestored',()=>{dirty=true;});
   meditate.onclick=()=>{if(active&&seat?.outdoor){resetInput();void openReading();}};
   refreshControls();
   return {start,stop,workView,districtView,act,resetInput,focus};

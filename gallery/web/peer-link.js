@@ -1,4 +1,4 @@
-import {isInPark} from './layout.js?rev=dcm7';
+import {isInPark} from './layout.js?rev=dcm8.0';
 export const poseInterval=66;
 export function neighbors(me,peers){
   const list=peers.filter(p=>p.direct).sort((a,b)=>a.slot-b.slot),at=list.findIndex(p=>p.uid===me);
@@ -7,7 +7,7 @@ export function neighbors(me,peers){
   return ids;
 }
 export function pollWait({peers,walking,direct,hidden,stream=false},duration){
-  const target=hidden?3000:!peers?(walking?400:1100):direct===peers?800:walking?160:stream?850:240;
+  const target=hidden?15000:!peers?(walking?400:4000):direct===peers?(walking?800:2200):walking?160:stream?850:240;
   return Math.max(hidden?450:65,target-duration);
 }
 export function displayed(p,t){

@@ -1,5 +1,5 @@
-import {basis} from './world.js?rev=dcm7';
-import {softwareRenderer} from './software.js?rev=dcm7';
+import {basis} from './world.js?rev=dcm8.0';
+import {softwareRenderer} from './software.js?rev=dcm8.0';
 const FOCAL=1/Math.tan(59*Math.PI/360), NEAR=.065;
 const vertex=`
 attribute vec3 p;attribute vec2 uv;attribute vec3 tint;
@@ -105,9 +105,17 @@ export async function makeRenderer(canvas,world){
     const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('canvas-unavailable');draw=softwareRenderer(ctx,world,imgs);
   }
   const hardware=Boolean(gl&&canvas.getContext('webgl'));
+  let lost=false;
+  if(hardware){
+    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;});
+    canvas.addEventListener('webglcontextrestored',()=>{draw=webglRenderer(gl,world,imgs);lost=false;});
+  }
+  const compact=matchMedia('(pointer:coarse), (max-width:850px)');
   let movingWidth=565;
   return {canvas,hardware,draw(camera,people=[],moving=false){
-    const box=canvas.getBoundingClientRect();const factor=hardware?Math.min(window.devicePixelRatio||1,1.65):Math.min(1.25,(moving?movingWidth:820)/Math.max(box.width,box.height),window.devicePixelRatio||1);
+    if(lost)return;
+    const box=canvas.getBoundingClientRect(),budget=compact.matches?Math.sqrt(760000/Math.max(1,box.width*box.height)):Infinity;
+    const factor=hardware?Math.min(window.devicePixelRatio||1,1.65,budget):Math.min(1.25,(moving?movingWidth:820)/Math.max(box.width,box.height),window.devicePixelRatio||1);
     const w=Math.max(1,Math.round(box.width*factor)),h=Math.max(1,Math.round(box.height*factor));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const t=performance.now();draw(canvas,camera,people);

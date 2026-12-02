@@ -1,7 +1,7 @@
-import {exhibitPosition} from './placements.js?rev=dcm7';
-import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm7';
-import {buildPark} from './park.js?rev=dcm7';
-export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm7';
+import {exhibitPosition} from './placements.js?rev=dcm8.0';
+import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm8.0';
+import {buildPark} from './park.js?rev=dcm8.0';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm8.0';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];
@@ -54,8 +54,8 @@ export function makeWorld(works,garden={}) {
     const a=i*2.4, rad=44+rand()*13,h=3+rand()*6;
     tree(Math.sin(a)*rad,Math.cos(a)*rad,h,i%2,-a);
   }
-  for(const [x,z,h,k,r] of [[-12,1,8,0,.03],[-14,2.8,7,1,.35],[-13,-5,9.2,0,0],[13,-4,7.3,1,-.5],[14,-1.9,6.7,0,.23],[-19,12,6.3,1,.2],[-10.8,-8,6.7,1,0]])tree(x,z,h,k,r);
-  for(const [x,z,h,kind,angle] of [[-22,8,8,0,0],[-23,13,7,1,.25],[-26,17,8,0,-.4],[19,22,6,1,.1],[21,22,8,0,.3],[-15,26,7,0,-.4],[15,11,6,1,-.5]])tree(x,z,h,kind,angle);
+  for(const [x,z,h,k,r] of [[-12,1,8,0,.03],[-14,2.8,7,1,.35],[-13,-5,9.2,0,0],[13,-4,7.3,1,-.5],[14,-1.9,6.7,0,.23],[-22.4,12.8,6.3,1,.2],[-10.8,-8,6.7,1,0]])tree(x,z,h,k,r);
+  for(const [x,z,h,kind,angle] of [[-37,-4.7,7.2,0,.4],[-36.7,12.6,6.8,1,.25],[-26,17,8,0,-.4],[19,22,6,1,.1],[21,22,8,0,.3],[-15,26,7,0,-.4],[15,11,6,1,-.5]])tree(x,z,h,kind,angle);
   for(let i=0;i<18;i++)tree(-26+(i%10)*5.4,-24.4-Math.floor(i/10)*5.3,3.2+rand()*3.2,i%2,rand()*1.7);
   const buildingStart=faces.length;
   box([0,-.022,0],17.56,.09,12.75,'plain','8c8c85');

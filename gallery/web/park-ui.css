@@ -31,13 +31,13 @@
   .walk-next{align-self:flex-end;max-width:calc(100% - 148px);min-height:44px;justify-content:center}
   .avatar-strip{align-self:center;width:min(100%,472px);justify-content:space-between;padding:3px}
   .avatar-strip button{flex:1;min-width:0;min-height:47px;flex-direction:column;gap:1px;font-size:11px;padding:3px 2px}.avatar-strip kbd{display:none}.avatar-strip .ico{width:18px;height:18px}
-  .touch-pad{left:12px;bottom:calc(72px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,38px);grid-template-rows:repeat(2,37px);gap:2px}
+
   .tour-top{padding:9px;gap:6px}.tour-top .tour-place{min-width:83px;padding:6px 9px}.tour-place #room-state{font-size:10px}
   .hud-btn{min-width:38px;min-height:40px}.tour-tools{gap:4px}
   #avatar-feedback{top:61px}#chat-dialog{inset:auto 10px max(12px,env(safe-area-inset-bottom)) auto;width:calc(100vw - 20px)}
 }
 @media(max-width:600px){.hero-actions{gap:18px}.hero-actions .enter-main{height:57px;min-width:158px;font-size:21px;padding:0 20px}.enter-main .ico{width:23px;height:23px}.park-link{font-size:13px}.park-link .ico{width:18px;height:18px}}
-@media(max-height:470px) and (orientation:landscape){.tour-top{padding:5px 8px}.tour-bottom{align-items:flex-end;padding:0 8px 5px;gap:3px}.avatar-strip{align-self:flex-end;width:auto}.avatar-strip button{min-width:51px;min-height:37px}.touch-pad{bottom:10px}.walk-next{min-height:33px;padding:6px 10px}.chat-head{padding:8px 12px}.chat-head h2{font-size:21px}#chat-form{padding:5px 8px}}
+@media(max-height:470px) and (orientation:landscape){.tour-top{padding:5px 8px}.tour-bottom{align-items:flex-end;padding:0 8px 5px;gap:3px}.avatar-strip{align-self:flex-end;width:auto}.avatar-strip button{min-width:51px;min-height:37px}.walk-next{min-height:33px;padding:6px 10px}.chat-head{padding:8px 12px}.chat-head h2{font-size:21px}#chat-form{padding:5px 8px}}
 
 
 .rear-pins{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;padding:7px 0 10px;border-bottom:1px dashed #bcc5af;width:100%}.rear-pins .plan-pin{font-size:12px;padding:5px 7px;background:#e7eddf;color:#344836}

@@ -5,8 +5,9 @@ import {readFile,stat,mkdir,writeFile,rename} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {safeManagement,mediaMax,contentMax} from './management.js';
+import {staticAssetReply} from './static-assets.js';
 import {audioMax} from './audio.js';
 import {roomRequest} from './room.js';
 import {sourceZip,zipFilename} from '../scripts/source-zip.mjs';
@@ -47,7 +48,7 @@ export function localMedia(dir){
 }
 export function makeServer(db,{adminAuth='',publicOrigin='',mediaDir=resolve(root,'.room-data/media')}={}){
   let archive;
-  const media=localMedia(mediaDir);
+  const media=localMedia(mediaDir),fileDigests=new Map();
   return http.createServer(async (req,res)=>{
     try{
       const origin=publicOrigin||'http://'+req.headers.host,url=new URL(req.url,origin);
@@ -77,8 +78,16 @@ export function makeServer(db,{adminAuth='',publicOrigin='',mediaDir=resolve(roo
       }
       const path=resolve(web,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':['/admin','/guide','/awards'].includes(url.pathname)?url.pathname+'.html':url.pathname));if(!path.startsWith(web+sep)){res.writeHead(404);res.end();return;}
       const meta=await stat(path).catch(()=>null);if(!meta?.isFile()){res.writeHead(404);res.end();return;}
-      res.writeHead(200,{'content-type':mime[extname(path)]||'application/octet-stream','content-length':meta.size,'cache-control':'no-cache'});
-      res.end(req.method==='HEAD'?undefined:await readFile(path));
+      const type=mime[extname(path)]||'application/octet-stream';
+      let bytes,entry=fileDigests.get(path);
+      if(!entry||entry.mtime!==meta.mtimeMs||entry.size!==meta.size){
+        bytes=await readFile(path);entry={mtime:meta.mtimeMs,size:bytes.length,digest:createHash('sha256').update(bytes).digest('hex')};fileDigests.set(path,entry);
+      }
+      // Defer disk reads on HEAD and successful revalidation.
+      const request=new Request(url,{method:req.method,headers:req.headers});
+      const reply=await staticAssetReply(request,url,{type,...entry},()=>bytes??readFile(path));
+      res.writeHead(reply.status,Object.fromEntries(reply.headers));res.end(reply.body?Buffer.from(await reply.arrayBuffer()):undefined);
+
     }catch(e){console.error('Gallery request failed:',e.message);if(!res.headersSent)res.writeHead(500);res.end();}
   });
 }

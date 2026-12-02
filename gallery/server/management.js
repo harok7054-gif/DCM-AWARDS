@@ -20,7 +20,7 @@ export async function managementRequest(req,env,catalog){
       (SELECT 1 FROM gallery_media_index LIMIT 1) AS media, (SELECT 1 FROM award_rounds LIMIT 1) AS awards,
       (SELECT 1 FROM award_batches LIMIT 1) AS batches,(SELECT 1 FROM award_ballots LIMIT 1) AS ballots,(SELECT 1 FROM gallery_room_config LIMIT 1) AS room_config`);
     await Promise.all([schema.first(),env.MEDIA.head('gallery-readiness')]);
-    return managementJSON({status:'ok',release:7});
+    return managementJSON({status:'ok',release:8});
   }
   if(path.startsWith('/api/audio/'))return serveAudio(req,env,path);
   if(mediaURL.test(path)){

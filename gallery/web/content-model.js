@@ -1,6 +1,6 @@
-import {cleanVenueSettings,publicVenueSettings} from './venue-settings.js?rev=dcm7';
-import {gardenPlaces} from './layout.js?rev=dcm7';
-import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm7';
+import {cleanVenueSettings,publicVenueSettings} from './venue-settings.js?rev=dcm8.0';
+import {gardenPlaces} from './layout.js?rev=dcm8.0';
+import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm8.0';
 export const mediaURL=/^\/api\/media\/[a-f0-9]{64}$/;
 export const audioURL=/^\/api\/audio\/[a-f0-9]{64}\.(mp3|ogg|wav)$/;
 export const maxTracks=24;

@@ -1,6 +1,7 @@
 """Build the ESM worker and a portable source ZIP. Requires only Python's standard library."""
 from pathlib import Path
 import base64
+import hashlib
 import io
 import json
 import struct
@@ -25,7 +26,7 @@ def main():
             continue
         data = f.read_bytes()
         url = "/" + f.relative_to(WEB).as_posix()
-        public[url] = [MIME[f.suffix], b64(data), len(data)]
+        public[url] = [MIME[f.suffix], b64(data), len(data), hashlib.sha256(data).hexdigest()]
     subprocess.run(["node",str(ROOT/"scripts/source-zip.mjs"),str(DOWNLOAD)],check=True)
     raw=DOWNLOAD.read_bytes()
     # Binary images already in the asset index are referenced in place, even in the ZIP.
@@ -47,7 +48,7 @@ def main():
     defs+="const ZIP_PARTS="+json.dumps(parts,separators=(",",":"))+";\nconst ZIP_SIZE="+str(len(raw))+";\n"
     defs+="const BUNDLED_CATALOG="+(WEB/"exhibition.json").read_text()+";\n"
     code=[]
-    for src in ["web/venue-layout.js","web/venue-settings.js","web/layout.js","web/placements.js","web/content-model.js","server/http-helpers.js","server/capacity.js","server/presence.js","server/room.js","server/award-rules.js","server/voting-codes.js","server/awards.js","server/admin-auth.js","server/audio.js","server/management.js"]:
+    for src in ["web/venue-layout.js","web/venue-settings.js","web/layout.js","web/placements.js","web/content-model.js","server/http-helpers.js","server/capacity.js","server/presence.js","server/room.js","server/award-rules.js","server/voting-codes.js","server/awards.js","server/admin-auth.js","server/audio.js","server/static-assets.js","server/management.js"]:
         code.append("\n".join(line.removeprefix("export ") for line in (ROOT/src).read_text().splitlines() if not line.startswith("import ")))
     code.append((ROOT/"server/hosting.js").read_text())
     (OUT/"server").mkdir(parents=True,exist_ok=True)
