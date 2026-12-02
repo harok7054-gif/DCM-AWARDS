@@ -1,7 +1,8 @@
-import {exhibitPosition} from './placements.js?rev=dcm8.2';
-import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm8.2';
-import {buildPark} from './park.js?rev=dcm8.2';
-export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm8.2';
+import {exhibitPosition} from './placements.js?rev=dcm8.3';
+import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm8.3';
+import {buildParkLights} from './park-lights.js?rev=dcm8.3';
+import {buildPark} from './park.js?rev=dcm8.3';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm8.3';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];
@@ -37,6 +38,7 @@ export function makeWorld(works,garden={}) {
     panel([x,y-h/2,z],X,Z,w,d,mat,shade(.7),repeat);
   }
   buildPark(faces,panel,box,materials,garden);
+  const lighting=buildParkLights(faces,garden.lights!==false);
   let seed=137;
   function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
   function tree(x,z,h,k,rot=0) {
@@ -154,9 +156,12 @@ export function makeWorld(works,garden={}) {
       view:{x:c[0]+normal[0]*3.65,z:c[2]+normal[2]*3.65,yaw:Math.atan2(-normal[0],normal[2]),pitch:.10}});
   }
   for(let i=0;i<faces.length;i++){
-    const f=faces[i];f.outdoor=!!f.outdoor||i<buildingStart;f.radius=Math.max(...f.pts.map(p=>Math.hypot(p[0]-f.c[0],p[1]-f.c[1],p[2]-f.c[2])));
+    const f=faces[i];f.outdoor=!!f.outdoor||i<buildingStart;
+    const exterior=f.outdoor||!inside(f.c[0],f.c[2])||f.c[1]>4.23;
+    f.exposure=exterior?(f.target==='art'?.68:1):0;
+    f.radius=Math.max(...f.pts.map(p=>Math.hypot(p[0]-f.c[0],p[1]-f.c[1],p[2]-f.c[2])));
   }
-  return {faces,art,materials};
+  return {faces,art,materials,lighting};
 }
 export function basis(camera){
   const a=camera.yaw,b=camera.pitch,sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b);

@@ -1,4 +1,4 @@
-import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm8.2';
+import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm8.3';
 // Horizontal dimensions and positions are in metres. Positive z points into the park.
 export const scalePlan = Math.sqrt(1.5);
 const halfWidth = 8.6 * scalePlan, halfDepth = 6.2 * scalePlan;
@@ -11,7 +11,7 @@ export const viewpoints = {
   districts:{x:districtCourt.x,z:districtCourt.z+5.45,yaw:0,pitch:-.55},
   hall:{x:0,z:3.4,yaw:0,pitch:.07},
   door:{x:0,z:10.7,yaw:0,pitch:.07},
-  outside:{x:8.1,z:24.05,yaw:-.39,pitch:.045},
+  outside:{x:8.1,z:24.05,yaw:-.39,pitch:.21},
   gazebo:{x:-16.25,z:11.0,yaw:-1.75,pitch:-.10},
   creek:{x:.05,z:19.1,yaw:1.17,pitch:-.11},
   river:{x:6,z:17.7,yaw:-1.2,pitch:.03},
@@ -68,6 +68,13 @@ export function trailPoints(){
   }
   return pts;
 }
+// Poles sit on the shoulders, away from the bridge deck and outdoor exhibit sightlines.
+export const streetLamps=[
+  [-2.15,10.03],[2.18,12.12],[-2.3,21.2],[2.15,26.2],[-10.1,11.85],[10.2,11.85],
+  [-13.52,4.65],[-13.93,-2.5],[-13.44,-8.55],[-8.35,-12.23],[0,-13.04],
+  [8.35,-12.23],[13.44,-8.55],[13.93,-2.5],[13.52,4.65],
+  [-22.4,8.24],[-25.4,3.62],[20.18,.38],[32.34,5.42],[2.45,-21.4]
+];
 export const gardenPlaces={
   west:{x:-18,z:-8.7,label:'자작나무 쉼터'},
   north:{x:0,z:-20.45,label:'북쪽 전망 정원'},
@@ -82,6 +89,7 @@ export function canWalk(x,z,footY=-Infinity){
   if(!isInPark(x,z)||!architecturalClear(x,z)||onUptPlatform(x,z,.16))return false;
   if(Math.abs(x-ballotBox.x)<ballotBox.halfX+.18&&Math.abs(z-ballotBox.z)<ballotBox.halfZ+.18)return false;
   if(Math.hypot(x-keeper.x,z-keeper.z)<.41)return false;
+  if(streetLamps.some(([px,pz])=>Math.abs(x-px)<.30&&Math.abs(z-pz)<.30))return false;
   const b=benchAt(x,z,.165);
   if(b&&footY<benchHeight(b)-.025)return false;
   const lx=x-gazebo.x,lz=z-gazebo.z;

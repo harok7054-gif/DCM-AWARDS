@@ -40,6 +40,8 @@
   .footer-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));width:100%;gap:10px}
   .footer-links>a,.footer-links>button{font-size:14px}
 }
+.park-sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tour canvas#viewport{position:relative}
 .software-view{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .move-stick{display:none}
 @media(max-width:850px),(pointer:coarse){

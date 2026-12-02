@@ -1,7 +1,7 @@
-import {buildParkCharacters} from './keeper-models.js?rev=dcm8.2';
-import {benches,keeper,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm8.2';
-import {concertChairs,concertApproach,districtCourt,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.2';
-import {buildUptStage,buildUptAudience} from './upt-stage.js?rev=dcm8.2';
+import {buildParkCharacters} from './keeper-models.js?rev=dcm8.3';
+import {benches,keeper,bridge,creekZ,creekHalf,floorY,gazebo,trailPoints,gardenPlaces} from './layout.js?rev=dcm8.3';
+import {concertChairs,concertApproach,districtCourt,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.3';
+import {buildUptStage,buildUptAudience} from './upt-stage.js?rev=dcm8.3';
 const X=[1,0,0],Y=[0,1,0],NZ=[0,0,-1];
 const hex=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
 export function buildPark(faces,panel,box,materials,garden={}){
@@ -149,12 +149,6 @@ export function buildPark(faces,panel,box,materials,garden={}){
     const side=i%2?1:-1,z=-20+(i%11)*2.6;
     const x=side*(20.8+random()*1.4),h=.39+random()*.42;if(!(x<0&&z>4.8)&&!onDistrictCourt(x,z,.55)&&Math.abs(z-1.88)>1.05)grass(x,z,h);
   }
-  if(garden.lights!==false){
-    for(let i=10;i<trail.length-4;i+=7){
-      const q=ribbon[i].ll;box([q[0],.24,q[2]],.13,.52,.13,'plain','505b53');
-      box([q[0],.51,q[2]],.15,.105,.15,'plain','f5e7bf');box([q[0],.58,q[2]],.20,.035,.20,'plain','4d5750');
-    }
-  }
   const beamColor='81664c';
   for(let s=0;s<26;s++){
     const z=bridge.start+(s+.5)*(bridge.end-bridge.start)/26;
@@ -218,10 +212,4 @@ export function buildPark(faces,panel,box,materials,garden={}){
     for(let j=0;j<5;j++){const a=j*2*Math.PI/5;ring.push([x+Math.cos(a)*radius,y,z+Math.sin(a)*radius*.68]);cap.push([x+.04+Math.cos(a+.12)*radius*.62,y+radius*.46,z+Math.sin(a+.12)*radius*.40]);}
     for(let j=0;j<5;j++){facet([ring[j],ring[(j+1)%5],cap[(j+1)%5],cap[j]],['bdc9ca','b4bec0','9eaba9','ccd4d2','d8dedb'][j]);facet([cap[j],cap[(j+1)%5],[x+.035,y+radius*.55,z]],'e9efed');}
   }
-  // Small, widely spaced path lights mark the routes without real-time lights or shadows.
-  for(const [x,z] of [[-2.1,10.1],[2.1,11.8],[-2.1,22],[2.1,26],[-11,11.65],[-15.2,11.65],[10.6,11.65]]){
-    box([x,.31,z],.115,.66,.115,'plain','555b54');
-    box([x,.64,z],.135,.12,.135,'plain','f2e2b9');box([x,.715,z],.18,.035,.18,'plain','50564e');
-  }
 }
-

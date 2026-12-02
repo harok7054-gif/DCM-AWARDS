@@ -1,13 +1,13 @@
-import {makeVenueEditor} from './venue-editor.js?rev=dcm8.2';
-import {makeReadingEditor} from './reading-editor.js?rev=dcm8.2';
-import {makeAwardAdmin} from './award-admin.js?rev=dcm8.2';
-import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm8.2';
-import {cleanContent,maxTracks} from './content-model.js?rev=dcm8.2';
+import {makeVenueEditor} from './venue-editor.js?rev=dcm8.3';
+import {makeReadingEditor} from './reading-editor.js?rev=dcm8.3';
+import {makeAwardAdmin} from './award-admin.js?rev=dcm8.3';
+import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm8.3';
+import {cleanContent,maxTracks} from './content-model.js?rev=dcm8.3';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 if(!$('#branch-posts')){
   const fresh=new URL(location.href);
-  if(fresh.searchParams.get('dcm_page')!=='dcm8.2'){
-    fresh.searchParams.set('dcm_page','dcm8.2');location.replace(fresh.href);
+  if(fresh.searchParams.get('dcm_page')!=='dcm8.3'){
+    fresh.searchParams.set('dcm_page','dcm8.3');location.replace(fresh.href);
   }
 } else {
 const status=msg=>{$('#operation').textContent=msg;};

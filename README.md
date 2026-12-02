@@ -16,7 +16,11 @@
 | 우리 지부 소식 읽기 | [9지부의 뜰](https://dcm-winter-gallery.jk-park-3802.chatgpt.site/?visit=districts) 바닥 지도에서 원하는 지부 색 위로 걸어가 **지부 소식**을 누르세요. 미니맵의 **지도에서 지부로 이동**으로도 갈 수 있습니다. |
 | 한 표 보내기 | 홀 중앙의 투표함, 작품 상세의 **이 작품에 투표**, 또는 [투표·수상 화면](https://dcm-winter-gallery.jk-park-3802.chatgpt.site/awards)을 엽니다. 진행 중인 회차에서 작품을 선택하고 배부받은 투표권을 제출하면 접수번호가 표시됩니다. |
 | 전시나 행사를 운영하기 | [운영실](https://dcm-winter-gallery.jk-park-3802.chatgpt.site/admin)에 로그인합니다. [온라인 운영 매뉴얼](https://dcm-winter-gallery.jk-park-3802.chatgpt.site/guide)에는 작품 게시부터 수상 발표, 백업까지 화면 순서대로 설명되어 있습니다. |
-| 코드를 실행하거나 수정하기 | [현재 소스](gallery/)를 열거나 [v8.2 실행용 ZIP](downloads/DCM_Awards_Park_v8_2.zip)을 받으세요. |
+| 코드를 실행하거나 수정하기 | [현재 소스](gallery/)를 열거나 [v8.3 실행용 ZIP](downloads/DCM_Awards_Park_v8_3.zip)을 받으세요. |
+
+**공원의 낮과 밤**　실제 12분 동안 공원의 하루가 흐릅니다. 새벽빛과 노을이 눈밭에 번지고 밤에는 달과 별이 뜹니다. 산책로 가로등 20개와 미술관 처마·망대·다리·공연장의 알전구가 해 질 무렵부터 길을 밝힙니다. 운영실의 **둘레길·공원 → 산책로 조명**에서 야간 점등을 설정할 수 있습니다. [공원 산책 바로가기](https://dcm-winter-gallery.jk-park-3802.chatgpt.site/?visit=outside)
+
+![같은 자리에서 본 공원의 한낮과 한밤. 밤에는 다리와 미술관 처마에 알전구가 켜집니다.](docs/images/park-day-and-night.jpg)
 
 **관람 조작**　PC에서는 `WASD` 또는 방향키로 걷고, 화면을 드래그해 시선을 돌립니다. 마우스 휠을 위로 굴리면 확대, 아래로 굴리면 축소됩니다. `V`는 시점 변경, `F`는 앉기·일어서기, `T`는 대화입니다. 휴대폰은 왼손으로 조이스틱을 밀어 걷고, 오른손으로 화면을 밀어 시선을 돌립니다. 오른쪽 세로 슬라이더를 위아래로 밀어 0.5배에서 2.5배까지 조절할 수 있습니다. PC와 휴대폰 모두 기본 배율은 1배입니다. 앞으로 밀면서 오른쪽 **점프**를 누르면 달리듯 앞으로 뜁니다. 바닥을 탭한 뒤 화면을 드래그하면 목적지까지 걸으며 둘러볼 수 있습니다. 상단의 **나 포함** 숫자는 3D 관람 탭 수입니다. 혼자 입장하면 1명이 표시됩니다. 대화에서는 한글 조합을 마친 뒤 엔터나 **보내기**를 누르세요. 입력칸이 비면 다음 문장을 쓸 수 있습니다. 야외 벤치에 앉아 **묵상하기**를 누르면 **세계대 언약**을 읽을 수 있습니다.
 
@@ -27,7 +31,7 @@
 ## 내 PC에서 열기
 
 1. [Node.js](https://nodejs.org/ko/download)를 설치합니다. 프로젝트의 최소 버전은 **22.16.0**이며, 이 저장소는 **Node.js 24**에서 검증했습니다. 터미널에서 `node --version`으로 확인하세요.
-2. 저장소 전체를 받았다면 압축을 푼 뒤 **`gallery` 폴더**에서 터미널을 여세요. 위의 v8.2 실행용 ZIP을 받았다면 압축을 푼 폴더 안에서 **`package.json`이 있는 위치**를 여세요.
+2. 저장소 전체를 받았다면 압축을 푼 뒤 **`gallery` 폴더**에서 터미널을 여세요. 위의 v8.3 실행용 ZIP을 받았다면 압축을 푼 폴더 안에서 **`package.json`이 있는 위치**를 여세요.
 3. 다음 명령으로 서버를 시작합니다. 추가 npm 패키지 설치는 필요 없습니다.
 
 ```sh
@@ -59,11 +63,11 @@ npm start
 
 | 자료 | 내용 |
 | --- | --- |
-| [설계서 PDF](docs/DCM_Awards_Design_KO.pdf) | 초기 시안의 외관·실내 평면과 동선, 작품 여섯 점, 데이터 구조, 개발 로드맵을 담은 5쪽 문서입니다. 현재 기능과 운영 방법은 v8.2 매뉴얼을 기준으로 봅니다. |
+| [설계서 PDF](docs/DCM_Awards_Design_KO.pdf) | 초기 시안의 외관·실내 평면과 동선, 작품 여섯 점, 데이터 구조, 개발 로드맵을 담은 5쪽 문서입니다. 현재 기능과 운영 방법은 v8.3 매뉴얼을 기준으로 봅니다. |
 | [기술 README](gallery/README.md) · [구현 설계서](gallery/design/IMPLEMENTATION_KO.md) | 3D 장면과 아바타, 실시간 통신, 전시 게시, 투표 집계, 운영 데이터의 저장·복원 방식을 설명합니다. |
-| [관람·운영 화면](gallery/web/) · [서버](gallery/server/) · [DB 변경 이력](gallery/drizzle/) · [빌드·검증 스크립트](gallery/scripts/) | 실제 배포한 v8.2과 대조한 프로그램 원본입니다. 로컬에서는 Node.js와 SQLite, 배포 환경에서는 Worker와 D1·R2를 사용합니다. |
+| [관람·운영 화면](gallery/web/) · [서버](gallery/server/) · [DB 변경 이력](gallery/drizzle/) · [빌드·검증 스크립트](gallery/scripts/) | 실제 배포한 v8.3과 대조한 프로그램 원본입니다. 로컬에서는 Node.js와 SQLite, 배포 환경에서는 Worker와 D1·R2를 사용합니다. |
 | [외관 원본](docs/images/gallery-exterior.png) · [실내 원본](docs/images/gallery-interior.png) · [작품 여섯 점 원화](docs/images/artwork-atlas.png) | 건축 시안과 작품 이미지의 원본 PNG입니다. [이미지 제작 기록](gallery/design/ASSETS.md)과 [글꼴 라이선스](gallery/web/assets/font-license.txt)를 함께 확인할 수 있습니다. |
-| [버전별 소스와 이전 매뉴얼](docs/archive/README.md) · [v2.1 ZIP](downloads/DCM_Awards_Park_v2_1.zip) | 초기 시안부터 v8.2까지 변경 단계를 비교하고 당시 소스와 안내를 확인할 수 있습니다. |
+| [버전별 소스와 이전 매뉴얼](docs/archive/README.md) · [v2.1 ZIP](downloads/DCM_Awards_Park_v2_1.zip) | 초기 시안부터 v8.3까지 변경 단계를 비교하고 당시 소스와 안내를 확인할 수 있습니다. |
 | [음원 리허설 샘플](docs/examples/audio/) | 배경음악 업로드와 재생을 연습하는 2초 테스트 음원입니다. WAV·MP3·Ogg Vorbis·Ogg Opus 형식이 들어 있습니다. |
 | [PDF 제작 파일](docs/build/README.md) | 설계서와 버전별 운영 매뉴얼을 다시 조판할 때 사용하는 스크립트, 도면 좌표와 원고입니다. |
 

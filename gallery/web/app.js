@@ -1,18 +1,18 @@
-import {makeConcertPlayer} from './concert-player.js?rev=dcm8.2';
-import {makeDistrictBoard} from './district-board.js?rev=dcm8.2';
-import {defaultConcert,branchLabels} from './venue-settings.js?rev=dcm8.2';
-import {mountAwards} from './award-panel.js?rev=dcm8.2';
-import {makeReadingRoom} from './reading-room.js?rev=dcm8.2';
-import {exhibitPosition} from './placements.js?rev=dcm8.2';
-import {bounds} from './layout.js?rev=dcm8.2';
-import {makeMusicPlayer} from './music.js?rev=dcm8.2';
-import {defaultContent,starterReadings} from './content-model.js?rev=dcm8.2';
+import {makeConcertPlayer} from './concert-player.js?rev=dcm8.3';
+import {makeDistrictBoard} from './district-board.js?rev=dcm8.3';
+import {defaultConcert,branchLabels} from './venue-settings.js?rev=dcm8.3';
+import {mountAwards} from './award-panel.js?rev=dcm8.3';
+import {makeReadingRoom} from './reading-room.js?rev=dcm8.3';
+import {exhibitPosition} from './placements.js?rev=dcm8.3';
+import {bounds} from './layout.js?rev=dcm8.3';
+import {makeMusicPlayer} from './music.js?rev=dcm8.3';
+import {defaultContent,starterReadings} from './content-model.js?rev=dcm8.3';
 const qs=(s)=>document.querySelector(s);
 // A previous homepage can outlive a deployment in a browser or intermediary cache.
 if(!qs('#move-stick')){
   const target=new URL(location.href);
-  if(target.searchParams.get('dcm_page')!=='dcm8.2'){
-    target.searchParams.set('dcm_page','dcm8.2');location.replace(target.href);
+  if(target.searchParams.get('dcm_page')!=='dcm8.3'){
+    target.searchParams.set('dcm_page','dcm8.3');location.replace(target.href);
   }
 } else {
 const many=(s)=>Array.from(document.querySelectorAll(s));
@@ -229,7 +229,7 @@ many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-h
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm8.2'),exp]).then(([lib])=>lib.createTour(works,{garden,venueChanged,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm8.3'),exp]).then(([lib])=>lib.createTour(works,{garden,venueChanged,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){
@@ -266,6 +266,6 @@ qs('#art-dialog').addEventListener('keydown',e=>{if(voteDialog.open)return;if(e.
 qs('#map-district-form').addEventListener('submit',e=>{e.preventDefault();enter('districts',null,qs('#map-district').value);});
 qs('#map-work-form')?.addEventListener('submit',e=>{e.preventDefault();const id=qs('#map-work').value;if(id)enter('hall',id);});
 const initialPlace=new URLSearchParams(location.search).get('visit');
-if(initialPlace==='upt'||initialPlace==='districts')void enter(initialPlace);
+if(['outside','upt','districts'].includes(initialPlace))void enter(initialPlace);
 
 }

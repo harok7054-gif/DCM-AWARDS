@@ -1,6 +1,6 @@
-import {bindChatInput} from './chat-input.js?rev=dcm8.2';
-import {makePresenceFeed} from './presence.js?rev=dcm8.2';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.2';
+import {bindChatInput} from './chat-input.js?rev=dcm8.3';
+import {makePresenceFeed} from './presence.js?rev=dcm8.3';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.3';
 const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);
@@ -8,7 +8,14 @@ const localTime=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit'
 export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,resetInput,focus}){
   const dialog=$('#chat-dialog'),log=$('#chat-log'),input=$('#chat-input'),form=$('#chat-form'),send=$('#chat-send');
   let epoch=0,timer=0,running=false,credentials=null,busy=false,mode='off',place='hall',lastPose='',after=0,unread=0;
-  let suspended=false;
+  let suspended=false,serverEpochOffset=null;
+  function syncWorldTime(serverMs,sent,received){
+    if(!Number.isFinite(serverMs)||received-sent>2000)return;
+    const offset=serverMs-(sent+received)/2;
+    // Network jitter should not move the sun back and forth between room heartbeats.
+    if(serverEpochOffset===null||Math.abs(offset-serverEpochOffset)>2000)serverEpochOffset=offset;
+    else serverEpochOffset+=(offset-serverEpochOffset)*.08;
+  }
   let postureRevision=0,ackRevision=0,desiredPosture=null,wake=false;
   let motionUntil=0,signalCursor=0,serverRTT=0,lastContact=0,lastHeartbeat=0,flagDirect=null,closed=false;
   let wave=0,jump=0,peerMap=new Map(),messages=new Map();
@@ -87,6 +94,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
       if(!credentials){
         const reply=await api('join',{place,direct:fast.enabled()},null);
         if(generation!==epoch){void api('leave',{},reply.token).catch(()=>{});return;}
+        syncWorldTime(reply.now,start,performance.now());
         credentials=reply;capacity=reply.capacity||capacity;lastRoster=0;lastPose='';ackRevision=0;flagDirect=fast.enabled();signalCursor=0;lastHeartbeat=0;
         if(desiredPosture?.kind==='stand'){desiredPosture=null;postureRevision=0;}
         admitted(reply.slot);changed();
@@ -101,6 +109,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
       const data=await api('sync',{after,postureRevision,heartbeat,compact,wantSignals:enabled&&!compact,afterSignal:signalCursor,...(flagDirect!==enabled?{direct:enabled}:{}),...(intent?{postureChange:intent}:{}),
         ...(sendPose?{pose:{...pose,wave:Boolean(wave),jump:Boolean(jump)}}:{})});
       if(generation!==epoch||suspended||document.hidden)return;
+      syncWorldTime(data.now,sent,performance.now());
       serverRTT=Math.round(performance.now()-sent);lastContact=performance.now();flagDirect=enabled;if(sendPose||heartbeat)lastHeartbeat=lastContact;
       if(sendPose){lastPose=signature;if(wave===currentWave)wave=0;if(jump===currentJump)jump=0;}
       if(intent&&intent===desiredPosture&&data.posture?.revision===intent.revision){
@@ -167,6 +176,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     if(e.persisted){suspended=false;lastRoster=0;lastPose='';poke();}
   });
   return {start(where){if(running)return;place=where;running=true;epoch++;displayMessages();setMode('joining',0);schedule(0);},stop,open,
+    worldTime:()=>serverEpochOffset===null?Date.now():performance.now()+serverEpochOffset,
     tick:t=>fast.tick(t),moving(t){const start=t>motionUntil;motionUntil=t+320;if(start)poke();},peers:()=>[...peerMap.values()],slot:()=>credentials?.slot||1,uid:()=>credentials?.uid,
     signal(what){if(what==='wave')wave++;if(what==='jump')jump++;poke();},
     setPosture(kind,origin){desiredPosture={...origin,kind,revision:++postureRevision};poke();}

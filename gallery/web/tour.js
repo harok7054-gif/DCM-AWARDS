@@ -1,18 +1,18 @@
-import {bindCameraZoom} from './camera-zoom.js?rev=dcm8.2';
-import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm8.2';
-import {createMinimap} from './minimap.js?rev=dcm8.2';
-import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.2';
-import {makeSpeechLayer} from './speech.js?rev=dcm8.2';
-import {makeWorld} from './world.js?rev=dcm8.2';
-import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.2';
-import {makeRenderer} from './renderer.js?rev=dcm8.2';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.2';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.2';
-import {displayed} from './peer-link.js?rev=dcm8.2';
-import {makeRoom} from './room.js?rev=dcm8.2';
-import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.2';
-import {districtAtUV,districts} from './district-map.js?rev=dcm8.2';
-import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.2';
+import {bindCameraZoom} from './camera-zoom.js?rev=dcm8.3';
+import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm8.3';
+import {createMinimap} from './minimap.js?rev=dcm8.3';
+import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.3';
+import {makeSpeechLayer} from './speech.js?rev=dcm8.3';
+import {makeWorld} from './world.js?rev=dcm8.3';
+import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.3';
+import {makeRenderer} from './renderer.js?rev=dcm8.3';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.3';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.3';
+import {displayed} from './peer-link.js?rev=dcm8.3';
+import {makeRoom} from './room.js?rev=dcm8.3';
+import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.3';
+import {districtAtUV,districts} from './district-map.js?rev=dcm8.3';
+import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.3';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -193,7 +193,9 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const animate=markerAge<1250||moving||!feet.grounded||jumpAge<jumpDuration||waveAge<waveDuration||peers.some(p=>p.waveEnd>t||(p.jumpStart>0&&t-p.jumpStart<jumpDuration)||t-p.at<p.blend+20);
     const stageNearby=!document.hidden&&uptPerformanceVisible(uptStage,player);
     const stageTick=stageNearby&&!dialogOpen()&&!reducedMotion.matches&&t-lastPerformance>=(renderer.hardware?83:125);
-    if((dirty||animate||wasAnimated||stageTick)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
+    // Continue the sky at rest, without forcing an idle software renderer to run at 60 Hz.
+    const skyTick=t-lastDraw>=(renderer.hardware?150:420);
+    if((dirty||animate||wasAnimated||stageTick||skyTick)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
       const cam=camera(t),people=[];
       if(third&&!cam.close)people.push({x:player.x,z:player.z,yaw:bodyYaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
       for(const p of peers){
@@ -206,7 +208,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
       drawUptPerformance(geometry,uptStage,t,cam,reducedMotion.matches);
       if(stageNearby)lastPerformance=t;
       if((!third||cam.close)&&waveAge<waveDuration)firstPersonWave(geometry,cam,Math.max(0,waveAge/waveDuration),room.slot()-1);
-      renderer.draw(cam,geometry,animate);lastDraw=t;dirty=false;hud();wasAnimated=animate;
+      renderer.draw(cam,geometry,animate,room.worldTime());lastDraw=t;dirty=false;hud();wasAnimated=animate;
     }
     if(speech.active()&&!document.hidden){
       const cam=camera(t),positions=new Map(peers.map(p=>[p.uid,p]));
