@@ -1,13 +1,13 @@
 // A small triangle rasterizer for browsers without WebGL. Camera and geometry are shared
 // with the GPU path. Perspective-correct UVs and a depth buffer preserve room occlusion.
-import {basis,dot,minus} from './world.js?rev=dcm8.0';
-import {inside, bounds, scalePlan} from './layout.js?rev=dcm8.0';
+import {basis,dot,minus} from './world.js?rev=dcm8.1';
+import {inside, bounds, scalePlan} from './layout.js?rev=dcm8.1';
 const FOCAL=1/Math.tan(59*Math.PI/360),NEAR=.065;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function mipChain(image){
+function mipChain(image,c){
   const levels=[];
   for(let w=image.width,h=image.height;;w=Math.max(1,w>>1),h=Math.max(1,h>>1)){
-    const c=document.createElement('canvas');c.width=w;c.height=h;
+    c.width=w;c.height=h;
     const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,w,h);
     const raw=ctx.getImageData(0,0,w,h).data;levels.push({w,h,bytes:new Uint32Array(raw.buffer)});
     if(w===1&&h===1)break;
@@ -26,7 +26,9 @@ function clipNear(input){
 }
 function packed(r,g,b){return (255<<24)|(b<<16)|(g<<8)|r;}
 export function softwareRenderer(ctx,world,imgs){
-  const textures=Object.fromEntries(Object.entries(imgs).filter(([key])=>key!=='plain').map(([k,im])=>[k,mipChain(im)]));
+  const scratch=document.createElement('canvas');
+  const textures=Object.fromEntries(Object.entries(imgs).filter(([key])=>key!=='plain').map(([k,im])=>[k,mipChain(im,scratch)]));
+  scratch.width=scratch.height=1;
   let depth,frame,pixels,width=0,height=0;
   function triangle(a,b,c,face,fog){
     const x1=b.sx-a.sx,x2=c.sx-a.sx,y1=b.sy-a.sy,y2=c.sy-a.sy,det=x1*y2-y1*x2;

@@ -40,13 +40,18 @@
   .footer-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));width:100%;gap:10px}
   .footer-links>a,.footer-links>button{font-size:14px}
 }
+.software-view{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .move-stick{display:none}
 @media(max-width:850px),(pointer:coarse){
   .move-stick{display:grid;place-items:center;position:absolute;z-index:3;left:max(14px,env(safe-area-inset-left));bottom:calc(72px + env(safe-area-inset-bottom));width:98px;height:98px;box-sizing:border-box;border:1px solid #7f8b7d;border-radius:50%;background:radial-gradient(circle,#f8f6eb77 36%,#f8f6ebbd 38%,#e1e7d8bf 68%,#faf9edee 70%);box-shadow:0 2px 8px #24352b38,inset 0 0 0 5px #f4f4e761;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
   .stick-thumb{display:block;pointer-events:none;width:40px;height:40px;border:1px solid #3d5c4b;border-radius:50%;background:radial-gradient(circle at 38% 28%,#a2b39a,#647f6a 65%,#4b6658);box-shadow:0 3px 7px #233a3240}
   .move-stick.engaged{border-color:#3c5d49}
   .tour-bottom{align-items:stretch;padding:0 max(10px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:8px}
-  .walk-next{align-self:flex-end;max-width:calc(100% - 122px);min-height:44px}
+  .walk-next{align-self:center;max-width:calc(100% - 202px);min-height:44px;margin-left:28px;white-space:normal;line-height:1.25}
+  .avatar-strip [data-gesture=jump]{position:fixed;z-index:3;right:max(14px,env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:2px;width:64px;height:64px;padding:0;border:2px solid #f7f4de;border-radius:50%;background:#3d5949;color:#fff9e8;box-shadow:0 2px 8px #24352b52;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .avatar-strip [data-gesture=jump]:active{background:#263e33}
+  .avatar-strip [data-gesture=jump] .ico{width:22px;height:22px}
+  .avatar-strip [data-gesture=jump] kbd{display:none}
   .tour-bottom:has(#district-news-button:not([hidden])) #walk-next{display:none}
   .avatar-strip{align-self:center;width:min(100%,472px);box-sizing:border-box;justify-content:space-between}
   .avatar-strip button{min-height:44px;min-width:0;flex:1}
@@ -54,16 +59,17 @@
   .tour-top{padding: max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 0 max(6px,env(safe-area-inset-left));gap:4px}
   .tour-top .tour-place{min-width:0;flex:1;padding:4px 5px}
   .tour-place b,.tour-place #room-state{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .mini-map{bottom:calc(var(--hud-height,124px) + 8px)}
+  .mini-map{bottom:max(calc(var(--hud-height,124px) + 8px),calc(144px + env(safe-area-inset-bottom)))}
   .mini-heading #mini-toggle,.mini-heading [data-map]{min-width:44px;min-height:44px}
   #concert-card{top:calc(56px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));max-height:calc(100% - 235px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain}
 }
 @media(max-height:480px) and (orientation:landscape){
   .move-stick{bottom:max(10px,env(safe-area-inset-bottom));width:86px;height:86px}
   .tour-bottom{align-items:flex-end;gap:4px;padding-bottom:max(5px,env(safe-area-inset-bottom))}
-  .avatar-strip{align-self:flex-end;width:min(55%,330px);padding:2px}
+  .avatar-strip{align-self:center;width:min(48%,330px);padding:2px}
+  .avatar-strip [data-gesture=jump]{bottom:max(10px,env(safe-area-inset-bottom))}
   .avatar-strip button{min-height:44px}
-  .walk-next{max-width:47%;min-height:44px}
+  .walk-next{align-self:center;max-width:47%;min-height:44px;margin-left:0}
   .mini-map{bottom:calc(var(--hud-height,106px) + 8px)}
   #concert-card{left:calc(106px + env(safe-area-inset-left));width:clamp(220px,36vw,280px);max-height:calc(100% - 112px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
 }
@@ -78,3 +84,5 @@
   .mast .nav-item{display:flex;justify-content:center;min-height:44px;min-width:44px;text-align:center}
   .mast .nav-item.selected:after{bottom:3px}
 }
+
+@media(max-width:380px){.tour-bottom .walk-next{padding:5px 8px}.walk-next [data-icon]{display:none}}

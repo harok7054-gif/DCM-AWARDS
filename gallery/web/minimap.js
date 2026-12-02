@@ -1,5 +1,5 @@
-import {bounds,parkBounds,trailPoints,creekZ,creekHalf,benches,gazebo,bridge,gardenPlaces} from './layout.js?rev=dcm8.0';
-import {concertChairs,concertApproach,districtCourt,uptStage} from './venue-layout.js?rev=dcm8.0';
+import {bounds,parkBounds,trailPoints,creekZ,creekHalf,benches,gazebo,bridge,gardenPlaces} from './layout.js?rev=dcm8.1';
+import {concertChairs,concertApproach,districtCourt,uptStage} from './venue-layout.js?rev=dcm8.1';
 // North stays at the top. Metres on both axes use the same drawing scale.
 export function mapPoint(x,z){
   return [12+(x-parkBounds.left)*2.35,104+(z-(parkBounds.front+parkBounds.back)/2)*2.35];

@@ -32,3 +32,9 @@ export function bindJoystick(base,onChange,onStart){
   }
   return {reset};
 }
+
+export function bindJumpButton(button,jump){
+  // A second touch may never generate a click. Keyboard and assistive activation still do.
+  button.addEventListener('pointerdown',e=>{if(e.button===0){e.preventDefault();jump();}});
+  button.addEventListener('click',e=>{if(e.detail===0&&!e.pointerType)jump();});
+}

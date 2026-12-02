@@ -1,5 +1,5 @@
-import {makePresenceFeed} from './presence.js?rev=dcm8.0';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.0';
+import {makePresenceFeed} from './presence.js?rev=dcm8.1';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.1';
 const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);
@@ -43,8 +43,8 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   }
   function setMode(value,count){
     mode=value;const name=credentials?guestName(credentials.slot):'';
-    roomState.textContent=value==='live'?'함께 관람 '+count+' / '+capacity:value==='full'?waitCount+' / '+capacity+' · 대기 중':value==='joining'?'공유 공간 연결 중':value==='retry'?'재연결 중':value==='removed'?'운영자가 접속을 종료했습니다':'개인 관람';
-    chatState.textContent=value==='live'?name+' · 접속 '+count+'명':value==='full'?waitCount+'명이 관람 중입니다. 빈자리가 생기면 연결합니다.':value==='joining'?'전시장에 연결하고 있습니다.':'대화 연결을 기다리고 있습니다.';
+    roomState.textContent=value==='live'?'나 포함 '+count+' / '+capacity:value==='full'?waitCount+' / '+capacity+' · 대기 중':value==='joining'?'공유 공간 연결 중':value==='retry'?'재연결 중':value==='removed'?'운영자가 접속을 종료했습니다':'개인 관람';
+    chatState.textContent=value==='live'?name+' · 나를 포함해 '+count+'명 관람 중':value==='full'?waitCount+'명이 관람 중입니다. 빈자리가 생기면 연결합니다.':value==='joining'?'전시장에 연결하고 있습니다.':'대화 연결을 기다리고 있습니다.';
     telemetry();send.disabled=mode!=='live'||sending||!input.value.trim();
   }
   async function api(name,payload={},token=credentials?.token){
@@ -73,9 +73,9 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     if(dirty){messages=new Map([...messages].sort((a,b)=>a[0]-b[0]).slice(-50));displayMessages();}
     badge.hidden=!unread;badge.textContent=String(Math.min(99,unread));
   }
-  function schedule(ms){clearTimeout(timer);if(running&&!closed&&!suspended)timer=setTimeout(poll,ms);}
+  function schedule(ms){clearTimeout(timer);if(running&&!closed&&!suspended&&!document.hidden)timer=setTimeout(poll,ms);}
   async function poll(){
-    if(busy||!running||closed||suspended)return;busy=true;const generation=epoch,start=performance.now();
+    if(busy||!running||closed||suspended||document.hidden)return;busy=true;const generation=epoch,start=performance.now();
     try{
       if(!credentials){
         const reply=await api('join',{place,direct:fast.enabled()},null);
@@ -83,6 +83,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
         credentials=reply;capacity=reply.capacity||capacity;lastRoster=0;lastPose='';ackRevision=0;flagDirect=fast.enabled();signalCursor=0;lastHeartbeat=0;
         if(desiredPosture?.kind==='stand'){desiredPosture=null;postureRevision=0;}
         admitted(reply.slot);changed();
+        if(document.hidden||suspended)return;
       }
       const intent=desiredPosture&&desiredPosture.revision>ackRevision?desiredPosture:null;
       const pose=readPose(),signature=JSON.stringify(pose),sendPose=signature!==lastPose||Boolean(intent)||wave||jump;
@@ -92,7 +93,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
       const compact=feed.active&&lastPacket>0&&sent-lastPacket<1800&&lastRoster>0&&sent-lastRoster<2400&&!intent;
       const data=await api('sync',{after,postureRevision,heartbeat,compact,wantSignals:enabled&&!compact,afterSignal:signalCursor,...(flagDirect!==enabled?{direct:enabled}:{}),...(intent?{postureChange:intent}:{}),
         ...(sendPose?{pose:{...pose,wave:Boolean(wave),jump:Boolean(jump)}}:{})});
-      if(generation!==epoch||suspended)return;
+      if(generation!==epoch||suspended||document.hidden)return;
       serverRTT=Math.round(performance.now()-sent);lastContact=performance.now();flagDirect=enabled;if(sendPose||heartbeat)lastHeartbeat=lastContact;
       if(sendPose){lastPose=signature;if(wave===currentWave)wave=0;if(jump===currentJump)jump=0;}
       if(intent&&intent===desiredPosture&&data.posture?.revision===intent.revision){
@@ -160,8 +161,8 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   }
   function visibility(){
     if(!running||closed)return;
-    if(document.hidden){feed.stop();lastRoster=lastPacket=latestFeed=0;clearTimeout(timer);schedule(15000);}
-    else{lastRoster=0;poke();}
+    if(document.hidden){clearTimeout(timer);feed.stop();fast.reset();lastRoster=lastPacket=latestFeed=0;}
+    else{lastRoster=0;lastHeartbeat=-Infinity;lastPose='';poke();}
   }
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('pagehide',e=>{

@@ -1,17 +1,17 @@
-import {bindJoystick} from './joystick.js?rev=dcm8.0';
-import {createMinimap} from './minimap.js?rev=dcm8.0';
-import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.0';
-import {makeSpeechLayer} from './speech.js?rev=dcm8.0';
-import {makeWorld} from './world.js?rev=dcm8.0';
-import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.0';
-import {makeRenderer} from './renderer.js?rev=dcm8.0';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.0';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.0';
-import {displayed} from './peer-link.js?rev=dcm8.0';
-import {makeRoom} from './room.js?rev=dcm8.0';
-import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.0';
-import {districtAtUV,districts} from './district-map.js?rev=dcm8.0';
-import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.0';
+import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm8.1';
+import {createMinimap} from './minimap.js?rev=dcm8.1';
+import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.1';
+import {makeSpeechLayer} from './speech.js?rev=dcm8.1';
+import {makeWorld} from './world.js?rev=dcm8.1';
+import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.1';
+import {makeRenderer} from './renderer.js?rev=dcm8.1';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.1';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.1';
+import {displayed} from './peer-link.js?rev=dcm8.1';
+import {makeRoom} from './room.js?rev=dcm8.1';
+import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.1';
+import {districtAtUV,districts} from './district-map.js?rev=dcm8.1';
+import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.1';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -37,14 +37,15 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const district=uv?districtAtUV(uv.u,uv.v):null,key=concert?'upt':district||'outside';
     if(key!==areaKey){areaKey=key;venueChanged(concert,district);}
   }
-  let destination=null,finishFacing=false,stalled=0;
+  let destination=null,finishFacing=false,stalled=0,bodyYaw=player.yaw;
   let feet=placeFeet(player.x,player.z),travelX=0,travelZ=0,networkYaw=player.yaw;
   const dialogOpen=()=>!!document.querySelector('dialog[open]');
   const focus=()=>canvas.focus({preventScroll:true});
   let stick,axes={side:0,forward:0};
-  const resetInput=()=>{stick?.reset();keys.clear();route=[];destination=null;finishFacing=false;stalled=0;pointer=null;walking=false;dirty=true;};
+  function cancelRoute(){route=[];destination=null;finishFacing=false;stalled=0;}
+  const resetInput=()=>{stick?.reset();keys.clear();cancelRoute();pointer=null;walking=false;dirty=true;};
   const networkPose=()=>({x:+player.x.toFixed(2),z:+player.z.toFixed(2),height:+feet.y.toFixed(3),
-    yaw:+Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw)).toFixed(3),walking});
+    yaw:+Math.atan2(Math.sin(bodyYaw),Math.cos(bodyYaw)).toFixed(3),walking});
   const room=makeRoom({readPose:networkPose,readDirect:()=>{
     const age=performance.now()-waveStart;
     return {...networkPose(),posture:seat?(seat.id?'bench':'ground'):'stand',seat:seat?.id||null,waveAge:age>=0&&age<1300?Math.round(age):-1};
@@ -94,7 +95,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   }
   function takeSeat(spot,from){
     seat=spot||{...groundSeatOrigin(from),id:null,seat:.39};
-    player.x=seat.x;player.z=seat.z;player.yaw=seat.yaw;feet=placeFeet(player.x,player.z);
+    player.x=seat.x;player.z=seat.z;bodyYaw=player.yaw=seat.yaw;feet=placeFeet(player.x,player.z);
     jumpStart=-10000;refreshControls();dirty=true;
   }
   function stand(announce=true){
@@ -152,16 +153,21 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     if(!dialogOpen()&&!document.hidden){
       if(route.length&&!seat){
         const p=route[0],dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz),step=Math.min(d,dt*3.65);
-        if(d<.085){route.shift();if(!route.length){if(finishFacing){player.yaw=viewpoints.hall.yaw;player.pitch=viewpoints.hall.pitch;}finishFacing=false;dirty=true;}}
-        else {player.yaw+=angleDelta(player.yaw,Math.atan2(dx,-dz))*Math.min(1,dt*5);player.pitch+=(.025-player.pitch)*dt*3;moving=move(dx/d*step,dz/d*step);}
+        if(d<.085){route.shift();if(!route.length){if(finishFacing){bodyYaw=player.yaw=viewpoints.hall.yaw;player.pitch=viewpoints.hall.pitch;}finishFacing=false;dirty=true;}}
+        else {
+          const heading=Math.atan2(dx,-dz);
+          bodyYaw+=angleDelta(bodyYaw,heading)*Math.min(1,dt*8);
+          if(finishFacing){player.yaw+=angleDelta(player.yaw,heading)*Math.min(1,dt*5);player.pitch+=(.025-player.pitch)*dt*3;}
+          moving=move(dx/d*step,dz/d*step);
+        }
       }
       if(keys.size||axes.forward||axes.side){
         const fw=axes.forward+Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
         const side=axes.side+Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
         const rot=Number(keys.has('e'))-Number(keys.has('q'));
-        if(rot){player.yaw+=rot*dt*1.6;dirty=true;}
+        if(rot){player.yaw+=rot*dt*1.6;if(!route.length&&!seat)bodyYaw=player.yaw;dirty=true;}
         const norm=Math.hypot(fw,side);
-        if(norm){const k=dt*3.65/Math.max(1,norm),s=Math.sin(player.yaw),c=Math.cos(player.yaw);moving=move(k*(fw*s+side*c),k*(-fw*c+side*s))||moving;}
+        if(norm){bodyYaw=player.yaw;const k=dt*3.65/Math.max(1,norm),s=Math.sin(player.yaw),c=Math.cos(player.yaw);moving=move(k*(fw*s+side*c),k*(-fw*c+side*s))||moving;}
       }
     }
     const beforeY=feet.y;
@@ -173,7 +179,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     canvas.dataset.surface=surfaceName(player.x,player.z,feet);
     if(walking!==moving){walking=moving;dirty=true;room.signal('pose');}
     if(moving){stride+=dt*9;dirty=true;}
-    if(moving||!feet.grounded||Math.abs(beforeY-feet.y)>.001||Math.abs(angleDelta(player.yaw,networkYaw))>.003){room.moving(t);networkYaw=player.yaw;}
+    if(moving||!feet.grounded||Math.abs(beforeY-feet.y)>.001||Math.abs(angleDelta(bodyYaw,networkYaw))>.003){room.moving(t);networkYaw=bodyYaw;}
     room.tick(t);
     if(!document.hidden)drawMap(player,t);
     const peers=room.peers(),jumpAge=t-jumpStart,waveAge=t-waveStart;
@@ -183,7 +189,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const stageTick=stageNearby&&!dialogOpen()&&!reducedMotion.matches&&t-lastPerformance>=(renderer.hardware?83:125);
     if((dirty||animate||wasAnimated||stageTick)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
       const cam=camera(t),people=[];
-      if(third&&!cam.close)people.push({x:player.x,z:player.z,yaw:player.yaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
+      if(third&&!cam.close)people.push({x:player.x,z:player.z,yaw:bodyYaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
       for(const p of peers){
         const pos=displayed(p,t),{x,z}=pos;
         const s=p.seat?seats.find(a=>a.id===p.seat):null;
@@ -210,7 +216,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   }
   function go(preset){
     stand(false);resetInput();selected=null;jumpStart=waveStart=-10000;
-    player={...(viewpoints[preset]||viewpoints.hall)};feet=placeFeet(player.x,player.z);admissionOrigin={x:player.x,z:player.z};
+    player={...(viewpoints[preset]||viewpoints.hall)};bodyYaw=player.yaw;feet=placeFeet(player.x,player.z);admissionOrigin={x:player.x,z:player.z};
     refreshControls();dirty=true;hud();if(active)room.signal('pose');
   }
   function start(preset){
@@ -218,16 +224,16 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   }
   function workView(id){
     const a=world.art.find(v=>v.id===id);if(!a)return;
-    if(!active)start('hall');go('hall');selected=id;player={...a.view};feet=placeFeet(player.x,player.z);admissionOrigin=null;
+    if(!active)start('hall');go('hall');selected=id;player={...a.view};bodyYaw=player.yaw;feet=placeFeet(player.x,player.z);admissionOrigin=null;
     dirty=true;hud();room.signal('pose');focus();
   }
   function districtView(id){
     const district=districts.find(item=>item.id===id);if(!district)return;
-    stand(false);resetInput();Object.assign(player,courtPoint(district.u,district.v),{yaw:0,pitch:-.64});
+    stand(false);resetInput();Object.assign(player,courtPoint(district.u,district.v),{yaw:0,pitch:-.64});bodyYaw=player.yaw;
     feet=placeFeet(player.x,player.z);admissionOrigin=null;dirty=true;hud();room.signal('pose');focus();
   }
   function act(){
-    if(action.type==='stop'){route=[];dirty=true;}
+    if(action.type==='stop'){cancelRoute();dirty=true;}
     else if(action.type==='ballot'){resetInput();openBallot();}
     else if(action.type==='keeper'){resetInput();openKeeper();}
     else if(action.type==='map'){qs('.tour-tools [data-map]').click();}
@@ -247,22 +253,26 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     if(k==='escape'){e.preventDefault();onExit();return;}
     const name=({v:'view',g:'wave',f:'sit',t:'chat',' ':'jump'})[k]||(k==='enter'&&e.target===canvas?'chat':'');
     if(name){if((k===' '||k==='enter')&&e.target.closest('button'))return;e.preventDefault();if(!e.repeat)command(name);return;}
-    if(!movement.has(k))return;e.preventDefault();keys.add(k);route=[];
+    if(!movement.has(k))return;e.preventDefault();keys.add(k);
+    if(k==='q'||k==='e')finishFacing=false;else cancelRoute();
   });
   window.addEventListener('keyup',e=>keys.delete(tourKey(e)));window.addEventListener('blur',resetInput);
   document.addEventListener('visibilitychange',()=>{resetInput();previous=0;if(active&&!document.hidden)room.signal('pose');});
-  window.addEventListener('resize',()=>{resetInput();dirty=true;});
-  for(const b of document.querySelectorAll('[data-gesture]'))b.addEventListener('click',()=>command(b.dataset.gesture));
+  window.addEventListener('resize',()=>{dirty=true;});
+  for(const b of document.querySelectorAll('[data-gesture]')){
+    if(b.dataset.gesture==='jump')bindJumpButton(b,()=>command('jump'));
+    else b.addEventListener('click',()=>command(b.dataset.gesture));
+  }
   stick=bindJoystick(qs('#move-stick'),value=>{axes=value;},()=>{
-    route=[];destination=null;finishFacing=false;stalled=0;dirty=true;
+    cancelRoute();dirty=true;
   });
   canvas.addEventListener('pointerdown',e=>{
     if(!active||pointer||e.button!==0)return;focus();canvas.setPointerCapture(e.pointerId);
-    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,drag:false};route=[];finishFacing=false;stalled=0;
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,drag:false};
   });
   canvas.addEventListener('pointermove',e=>{
     if(!pointer||pointer.id!==e.pointerId)return;if(Math.hypot(e.clientX-pointer.sx,e.clientY-pointer.sy)>(e.pointerType==='touch'?9:4))pointer.drag=true;
-    if(pointer.drag){player.yaw+=(e.clientX-pointer.x)*.004;player.pitch=limit(player.pitch-(e.clientY-pointer.y)*.0035,-.84,.82);dirty=true;}
+    if(pointer.drag){finishFacing=false;player.yaw+=(e.clientX-pointer.x)*.004;player.pitch=limit(player.pitch-(e.clientY-pointer.y)*.0035,-.84,.82);if(!route.length&&!seat)bodyYaw=player.yaw;dirty=true;}
     pointer.x=e.clientX;pointer.y=e.clientY;
   });
   canvas.addEventListener('pointerup',e=>{
@@ -277,14 +287,14 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
         stand(false);const bench=benchAt(player.x,player.z,.165);
         const exit=bench?standingSpot({...bench,x:player.x}):null;
         const start=exit||player,next=routeTo(start.x,start.z,hit);
-        if(next.length){route=exit?[exit,...next]:next;destination={x:hit.x,z:hit.z,at:t};dirty=true;hud();}
+        if(next.length){finishFacing=false;stalled=0;route=exit?[exit,...next]:next;destination={x:hit.x,z:hit.z,at:t};dirty=true;hud();}
         else info('걸어갈 수 있는 바닥을 선택해 주세요.');
       }
     }
     pointer=null;
   });
   for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(pointer?.id===e.pointerId)pointer=null;});
-  canvas.addEventListener('webglcontextrestored',()=>{dirty=true;});
+  for(const name of ['webglcontextlost','webglcontextrestored'])canvas.addEventListener(name,()=>{dirty=true;});
   meditate.onclick=()=>{if(active&&seat?.outdoor){resetInput();void openReading();}};
   refreshControls();
   return {start,stop,workView,districtView,act,resetInput,focus};

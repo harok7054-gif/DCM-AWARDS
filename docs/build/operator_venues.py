@@ -15,11 +15,13 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,PageBreak,Flowable,KeepTogether,Image
 
-def build(version):
- guide=GALLERY/'web/guide.html' if version>=8 else INPUTS/'guide-v7.html'
+def build(version,minor=0):
+ edition=f'{version}.{minor}'
+ file_version=f'{version}_{minor}' if minor else str(version)
+ guide=GALLERY/'web/guide.html' if (version,minor)>=(8,1) else INPUTS/f'guide-v{version}.html'
  tree=html.fromstring(guide.read_text(encoding='utf-8'))
  base='https://dcm-winter-gallery.jk-park-3802.chatgpt.site'
- out=OUTPUT / f'DCM_Gallery_Operator_Guide_v{version}_KO.pdf'
+ out=OUTPUT / f'DCM_Gallery_Operator_Guide_v{file_version}_KO.pdf'
  sections={v.get('id'):v for v in tree.xpath('//main/section')}
  def txt(n):return ' '.join(n.text_content().split())
  ink='#263B30';muted='#56685D';green='#315B46';tan='#99683A';line='#CBD4C8';pale='#EBF1E8'
@@ -64,7 +66,7 @@ def build(version):
   t.setStyle(TableStyle(rules));body.append(t)
  def link(path,text):return '<a color="'+green+'" href="'+base+path+'"><u>'+text+'</u></a>'
  def page(can,doc):
-  w,h=A4;can.saveState();can.setFillColor(colors.HexColor(ink));can.rect(0,h-7,w,7,fill=1,stroke=0);can.setFont('DCMBold',9);can.drawString(48,h-37,'DCM  /  AWARDS');can.setFont('DCMBody',9);can.drawRightString(w-48,h-37,'온라인 교회 미술관  ·  운영 매뉴얼');can.setStrokeColor(colors.HexColor(line));can.line(48,43,w-48,43);can.setFont('DCMBody',8);can.setFillColor(colors.HexColor(muted));can.drawString(48,28,f'DCM 어워즈 미술관  /  v{version}.0');can.drawRightString(w-48,28,str(doc.page));can.restoreState()
+  w,h=A4;can.saveState();can.setFillColor(colors.HexColor(ink));can.rect(0,h-7,w,7,fill=1,stroke=0);can.setFont('DCMBold',9);can.drawString(48,h-37,'DCM  /  AWARDS');can.setFont('DCMBody',9);can.drawRightString(w-48,h-37,'온라인 교회 미술관  ·  운영 매뉴얼');can.setStrokeColor(colors.HexColor(line));can.line(48,43,w-48,43);can.setFont('DCMBody',8);can.setFillColor(colors.HexColor(muted));can.drawString(48,28,f'DCM 어워즈 미술관  /  v{edition}');can.drawRightString(w-48,28,str(doc.page));can.restoreState()
  class ParkMap(Flowable):
   def __init__(self):
    super().__init__();self.width=493;self.height=226
@@ -114,7 +116,7 @@ def build(version):
    if child.tag=='p':para(markup(child))
    elif child.tag=='ol':numbered(child)
  def nextPage():body.append(PageBreak())
- title('운영자 로그인과 작품 게시',f'DCM 어워즈 미술관  /  운영 가이드 {version}.0')
+ title('운영자 로그인과 작품 게시',f'DCM 어워즈 미술관  /  운영 가이드 {edition}')
  para(markup(sections['publish'].find('p')),'lead')
  para(link('/admin','운영실 열기')+'　 ·　'+link('/guide','온라인 매뉴얼')+'　 ·　'+link('/','미술관 열기'))
  header('작품 한 점을 추가하는 순서');numbered(sections['publish'].find('ol'))

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {bindJoystick,joystickAxes} from '../web/joystick.js';
+import {bindJoystick,bindJumpButton,joystickAxes} from '../web/joystick.js';
 import {pollWait} from '../web/peer-link.js';
 import {makeRoom} from '../web/room.js';
 import {staticAssetReply} from '../server/static-assets.js';
@@ -22,6 +22,11 @@ function emit(target,type,fields={}){const e=new Event(type,{cancelable:true});O
 function touch(name,id,x,y){emit(base,name,{pointerId:id,button:0,clientX:x,clientY:y});}
 touch('pointerdown',7,70,150);touch('pointermove',7,70,124);assert.equal(axes.forward,1);
 touch('pointermove',8,100,150);touch('pointerup',8,70,150);assert.equal(axes.forward,1);
+const jumpButton=new TouchBase();let jumps=0;bindJumpButton(jumpButton,()=>jumps++);
+emit(jumpButton,'pointerdown',{pointerId:8,isPrimary:false,pointerType:'touch',button:0});
+assert.equal(jumps,1);assert.equal(axes.forward,1);
+emit(jumpButton,'pointerup',{pointerId:8});emit(jumpButton,'click',{detail:1,pointerType:'touch'});
+assert.equal(jumps,1);emit(jumpButton,'click',{detail:0});assert.equal(jumps,2);
 touch('lostpointercapture',7,70,150);assert.deepEqual(axes,{side:0,forward:0});
 touch('pointerdown',3,120,150);assert.equal(axes.side,1);stick.reset();assert.equal(axes.side,0);assert.equal(starts,2);
 assert.equal(pollWait({peers:0,walking:false,direct:0,hidden:false},0),4000);
@@ -55,10 +60,14 @@ globalThis.fetch=async (path,opts)=>{
 const pose=()=>({x:1,z:2,yaw:0,walking:false});
 const room=makeRoom({readPose:pose,readDirect:pose,changed(){},admitted(){},seated(){},resetInput(){},focus(){}});
 async function until(test){for(let i=0;i<200;i++){if(test())return;await new Promise(ok=>setTimeout(ok,5));}assert.fail('room state '+state.textContent);}
-room.start('upt');await until(()=>state.textContent.includes('함께 관람'));
-doc.hidden=true;emit(doc,'visibilitychange');emit(win,'pagehide',{persisted:true});assert.ok(!calls.includes('leave'));
+doc.hidden=true;room.start('upt');room.signal('pose');
+await new Promise(ok=>setTimeout(ok,16));assert.equal(joins,0);
+doc.hidden=false;emit(doc,'visibilitychange');await until(()=>state.textContent.includes('나 포함 1 / 60'));
+doc.hidden=true;emit(doc,'visibilitychange');const hiddenCalls=calls.length;
+room.signal('pose');await new Promise(ok=>setTimeout(ok,18));assert.equal(calls.length,hiddenCalls);
+emit(win,'pagehide',{persisted:true});assert.ok(!calls.includes('leave'));
 doc.hidden=false;emit(win,'pageshow',{persisted:true});await until(()=>calls.filter(x=>x==='sync').length>=2);assert.equal(joins,1);
-emit(win,'pagehide',{persisted:true});expired=true;emit(win,'pageshow',{persisted:true});await until(()=>joins===2&&state.textContent.includes('함께 관람'));
+emit(win,'pagehide',{persisted:true});expired=true;emit(win,'pageshow',{persisted:true});await until(()=>joins===2&&state.textContent.includes('나 포함 1 / 60'));
 removed=true;room.signal('pose');await until(()=>state.textContent.includes('운영자'));
 emit(win,'pagehide',{persisted:true});emit(win,'pageshow',{persisted:true});await new Promise(ok=>setTimeout(ok,15));assert.equal(joins,2);
 room.stop();
