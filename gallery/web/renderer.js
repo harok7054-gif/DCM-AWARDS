@@ -1,7 +1,6 @@
-import {basis} from './world.js?rev=dcm8.1';
-import {softwareRenderer} from './software.js?rev=dcm8.1';
-import {isArtwork,prepareImage,uploadTexture} from './textures.js?rev=dcm8.1';
-const FOCAL=1/Math.tan(59*Math.PI/360), NEAR=.065;
+import {basis} from './world.js?rev=dcm8.2';
+import {softwareRenderer} from './software.js?rev=dcm8.2';
+import {isArtwork,prepareImage,uploadTexture} from './textures.js?rev=dcm8.2';
 const vertex=`
 attribute vec3 p;attribute vec2 uv;attribute vec3 tint;
 uniform vec3 eye;uniform vec3 rightDir;uniform vec3 upDir;uniform vec3 forwardDir;
@@ -86,11 +85,12 @@ function webglRenderer(gl,world,imgs){
   }finally{scratch.width=scratch.height=1;}
   const moving=gl.createBuffer(),whiteTexture=textures.get('plain');
   return (c,camera,people)=>{
+    const b=basis(camera);
     gl.viewport(0,0,c.width,c.height);gl.clearColor(.83,.88,.91,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.disable(gl.DEPTH_TEST);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyP);gl.vertexAttribPointer(skyP,2,gl.FLOAT,false,0,0);gl.uniform1f(horizon,-Math.tan(camera.pitch)*FOCAL);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyP);
-    const b=basis(camera);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(surface);
+    gl.disable(gl.DEPTH_TEST);gl.useProgram(sky);gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.enableVertexAttribArray(skyP);gl.vertexAttribPointer(skyP,2,gl.FLOAT,false,0,0);gl.uniform1f(horizon,-Math.tan(camera.pitch)*b.lens);gl.drawArrays(gl.TRIANGLES,0,3);gl.disableVertexAttribArray(skyP);
+    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.useProgram(surface);
     gl.uniform3fv(uniforms.eye,b.pos);gl.uniform3fv(uniforms.rightDir,b.r);gl.uniform3fv(uniforms.upDir,b.u);gl.uniform3fv(uniforms.forwardDir,b.f);
-    gl.uniform2f(uniforms.lens,FOCAL*c.height/c.width,FOCAL);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(uniforms.tex,0);
+    gl.uniform2f(uniforms.lens,b.lens*c.height/c.width,b.lens);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(uniforms.tex,0);
     attrs.forEach(a=>gl.enableVertexAttribArray(a));
     for(const b of batches){
       gl.bindBuffer(gl.ARRAY_BUFFER,b.buf);gl.vertexAttribPointer(attrs[0],3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(attrs[1],2,gl.FLOAT,false,32,12);gl.vertexAttribPointer(attrs[2],3,gl.FLOAT,false,32,20);

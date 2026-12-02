@@ -1,4 +1,4 @@
-import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm8.1';
+import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm8.2';
 // Horizontal dimensions and positions are in metres. Positive z points into the park.
 export const scalePlan = Math.sqrt(1.5);
 const halfWidth = 8.6 * scalePlan, halfDepth = 6.2 * scalePlan;

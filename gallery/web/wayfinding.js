@@ -1,10 +1,9 @@
-import {basis,dot,minus} from './world.js?rev=dcm8.1';
-import {canWalk,floorY} from './layout.js?rev=dcm8.1';
+import {basis,dot,minus} from './world.js?rev=dcm8.2';
+import {canWalk,floorY} from './layout.js?rev=dcm8.2';
 
-const lens=1/Math.tan(59*Math.PI/360);
 const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function screenPoint(frame,point,aspect){
-  const d=minus(point,frame.pos),depth=dot(d,frame.f);
+  const d=minus(point,frame.pos),depth=dot(d,frame.f),lens=frame.lens;
   if(depth<=.1)return null;
   return {x:.5+.5*lens*dot(d,frame.r)/(depth*aspect),y:.5-.5*lens*dot(d,frame.u)/depth};
 }
@@ -19,7 +18,7 @@ function triangle(origin,dir,a,b,c){
 }
 // Ray-test the visible polygons so the floor on the far side of a wall cannot receive a click.
 export function sceneTarget(world,camera,x,y,aspect){
-  const b=basis(camera),dir=b.f.map((f,i)=>f+(x*b.r[i]*aspect+y*b.u[i])/lens);
+  const b=basis(camera),dir=b.f.map((f,i)=>f+(x*b.r[i]*aspect+y*b.u[i])/b.lens);
   const length=Math.hypot(...dir);dir.forEach((v,i)=>dir[i]=v/length);
   let best=100,hit=null;
   for(const face of world.faces){

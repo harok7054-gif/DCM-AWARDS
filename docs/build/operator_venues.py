@@ -18,7 +18,7 @@ from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableSty
 def build(version,minor=0):
  edition=f'{version}.{minor}'
  file_version=f'{version}_{minor}' if minor else str(version)
- guide=GALLERY/'web/guide.html' if (version,minor)>=(8,1) else INPUTS/f'guide-v{version}.html'
+ guide=GALLERY/'web/guide.html' if (version,minor)>=(8,2) else INPUTS/f'guide-v{file_version}.html'
  tree=html.fromstring(guide.read_text(encoding='utf-8'))
  base='https://dcm-winter-gallery.jk-park-3802.chatgpt.site'
  out=OUTPUT / f'DCM_Gallery_Operator_Guide_v{file_version}_KO.pdf'

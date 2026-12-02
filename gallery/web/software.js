@@ -1,8 +1,8 @@
 // A small triangle rasterizer for browsers without WebGL. Camera and geometry are shared
 // with the GPU path. Perspective-correct UVs and a depth buffer preserve room occlusion.
-import {basis,dot,minus} from './world.js?rev=dcm8.1';
-import {inside, bounds, scalePlan} from './layout.js?rev=dcm8.1';
-const FOCAL=1/Math.tan(59*Math.PI/360),NEAR=.065;
+import {basis,dot,minus} from './world.js?rev=dcm8.2';
+import {inside, bounds, scalePlan} from './layout.js?rev=dcm8.2';
+const NEAR=.065;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function mipChain(image,c){
   const levels=[];
@@ -70,12 +70,12 @@ export function softwareRenderer(ctx,world,imgs){
       width=canvas.width;height=canvas.height;frame=ctx.createImageData(width,height);pixels=new Uint32Array(frame.data.buffer);depth=new Float32Array(width*height);
     }
     depth.fill(0);
-    const b=basis(camera),zoom=height*FOCAL*.5,hz=height*.5+Math.tan(camera.pitch)*zoom;
+    const b=basis(camera),zoom=height*b.lens*.5,hz=height*.5+Math.tan(camera.pitch)*zoom;
     for(let y=0;y<height;y++){
       const k=clamp((hz-y)/(height*.76),0,1);
       pixels.fill(packed(228-65*k,236-39*k,240-19*k),y*width,(y+1)*width);
     }
-    const horizontal=width/(height*FOCAL),vertical=1/FOCAL;
+    const horizontal=width/(height*b.lens),vertical=1/b.lens;
     const capsuleX=Math.hypot(1,horizontal),capsuleY=Math.hypot(1,vertical);
     function openingVisible(x0,x1,z0,z1,y0,y1){
       const corners=[[x0,y0,z0],[x0,y1,z0],[x1,y0,z1],[x1,y1,z1]].map(p=>{

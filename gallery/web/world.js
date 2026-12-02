@@ -1,7 +1,7 @@
-import {exhibitPosition} from './placements.js?rev=dcm8.1';
-import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm8.1';
-import {buildPark} from './park.js?rev=dcm8.1';
-export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm8.1';
+import {exhibitPosition} from './placements.js?rev=dcm8.2';
+import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm8.2';
+import {buildPark} from './park.js?rev=dcm8.2';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm8.2';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];
@@ -12,6 +12,7 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const shifted=(c,a,s,b,t)=>c.map((v,i)=>v+a[i]*s+b[i]*t);
 const rgb=hex=>[0,1,2].map(i=>parseInt(hex.slice(i*2,i*2+2),16)/255);
 const white=[1,1,1];
+const baseLens=1/Math.tan(59*Math.PI/360);
 const roofWidth=17.78,roofDepth=12.94;
 export function makeWorld(works,garden={}) {
   const faces=[], art=[], materials={
@@ -54,7 +55,13 @@ export function makeWorld(works,garden={}) {
     const a=i*2.4, rad=44+rand()*13,h=3+rand()*6;
     tree(Math.sin(a)*rad,Math.cos(a)*rad,h,i%2,-a);
   }
-  for(const [x,z,h,k,r] of [[-12,1,8,0,.03],[-14,2.8,7,1,.35],[-13,-5,9.2,0,0],[13,-4,7.3,1,-.5],[14,-1.9,6.7,0,.23],[-22.4,12.8,6.3,1,.2],[-10.8,-8,6.7,1,0]])tree(x,z,h,k,r);
+  // Keep the full birch silhouettes clear of the walking loop and the outdoor exhibits.
+  const trailBirches=[
+    [-21.9,.55,8,0,1.22],[-12.85,.8,7,1,1.46],[-22.9,-7.4,9.2,0,1.03],
+    [12.8,-4.05,7.3,1,1.40],[12.6,1.3,6.7,0,1.56],
+    [-22.4,12.8,6.3,1,.2],[-8.8,-9.8,6.7,1,.05]
+  ];
+  for(const [x,z,h,k,r] of trailBirches)tree(x,z,h,k,r);
   for(const [x,z,h,kind,angle] of [[-37,-4.7,7.2,0,.4],[-36.7,12.6,6.8,1,.25],[-26,17,8,0,-.4],[19,22,6,1,.1],[21,22,8,0,.3],[-15,26,7,0,-.4],[15,11,6,1,-.5]])tree(x,z,h,kind,angle);
   for(let i=0;i<18;i++)tree(-26+(i%10)*5.4,-24.4-Math.floor(i/10)*5.3,3.2+rand()*3.2,i%2,rand()*1.7);
   const buildingStart=faces.length;
@@ -153,11 +160,11 @@ export function makeWorld(works,garden={}) {
 }
 export function basis(camera){
   const a=camera.yaw,b=camera.pitch,sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b);
-  return {r:[ca,0,sa],u:[-sa*sb,cb,ca*sb],f:[sa*cb,sb,-ca*cb],pos:[camera.x,camera.y??1.65,camera.z]};
+  return {r:[ca,0,sa],u:[-sa*sb,cb,ca*sb],f:[sa*cb,sb,-ca*cb],pos:[camera.x,camera.y??1.65,camera.z],lens:baseLens*(camera.zoom??1)};
 }
 export function pickArt(world,camera,dx,dy,aspect){
   const interior=inside(camera.x,camera.z);
-  const {r,u,f,pos}=basis(camera), k=Math.tan(Math.PI*59/360);
+  const {r,u,f,pos,lens}=basis(camera),k=1/lens;
   const ray=f.map((v,i)=>v+r[i]*dx*k*aspect+u[i]*dy*k);
   let nearest=null,dist=13;
   for(const a of world.art){

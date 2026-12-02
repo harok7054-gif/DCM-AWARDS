@@ -1,7 +1,7 @@
 {
-  "release": "8.1.0",
+  "release": "8.2.0",
   "project_id": "appgprj_6b0e12d4c578819184fddcd94c279398",
-  "published_version": 14,
-  "site_source_commit": "7cd87c49483815a724b897b9caa2c3ab3ba1685e",
-  "gallery_tree": "03a8a4cf500f6cc934c17329cc58afcfe7fe256e"
+  "published_version": 15,
+  "site_source_commit": "d8b4fb27b6894f2d80681bca86a1acc8294f8ea6",
+  "gallery_tree": "afc99388b5b1ff54128a58556d237929f828154e"
 }

@@ -1,5 +1,6 @@
-import {makePresenceFeed} from './presence.js?rev=dcm8.1';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.1';
+import {bindChatInput} from './chat-input.js?rev=dcm8.2';
+import {makePresenceFeed} from './presence.js?rev=dcm8.2';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.2';
 const $=s=>document.querySelector(s);
 const seatNumber=n=>String(n).padStart(2,'0');
 const guestName=n=>'관람객 '+seatNumber(n);
@@ -10,8 +11,14 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   let suspended=false;
   let postureRevision=0,ackRevision=0,desiredPosture=null,wake=false;
   let motionUntil=0,signalCursor=0,serverRTT=0,lastContact=0,lastHeartbeat=0,flagDirect=null,closed=false;
-  let wave=0,jump=0,peerMap=new Map(),messages=new Map(),sending=false;
+  let wave=0,jump=0,peerMap=new Map(),messages=new Map();
   const roomState=$('#room-state'),chatState=$('#chat-state'),badge=$('#chat-badge');
+  const composer=bindChatInput({form,input,send,error:$('#chat-error'),recovery:$('#chat-recovery'),retry:$('#chat-retry'),discard:$('#chat-discard')},()=>mode==='live',async message=>{
+    const generation=epoch,data=await api('chat',message);
+    if(epoch!==generation)return;
+    addMessages([data.message],true,false,data.now??data.message.sent);
+    fast.chat(data.message.id);log.scrollTop=log.scrollHeight;poke();
+  });
   const fast=makePeerLinks({read:readDirect,signal:p=>api('signal',p),chatNotice:id=>{if(id>after)poke();},receive(id,p,t){
     const old=peerMap.get(id);if(!old)return;
     const waveAge=Number.isFinite(p.waveAge)?p.waveAge:-1;
@@ -45,7 +52,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     mode=value;const name=credentials?guestName(credentials.slot):'';
     roomState.textContent=value==='live'?'나 포함 '+count+' / '+capacity:value==='full'?waitCount+' / '+capacity+' · 대기 중':value==='joining'?'공유 공간 연결 중':value==='retry'?'재연결 중':value==='removed'?'운영자가 접속을 종료했습니다':'개인 관람';
     chatState.textContent=value==='live'?name+' · 나를 포함해 '+count+'명 관람 중':value==='full'?waitCount+'명이 관람 중입니다. 빈자리가 생기면 연결합니다.':value==='joining'?'전시장에 연결하고 있습니다.':'대화 연결을 기다리고 있습니다.';
-    telemetry();send.disabled=mode!=='live'||sending||!input.value.trim();
+    telemetry();composer.refresh();
   }
   async function api(name,payload={},token=credentials?.token){
     const resp=await fetch('/api/room/'+name,{method:'POST',headers:{'content-type':'application/json',...(token?{'X-Gallery-Token':token}:{})},body:JSON.stringify(payload),cache:'no-store',signal:AbortSignal.timeout(15000)});
@@ -133,25 +140,12 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   }
   function stop(){
     const old=credentials;epoch++;running=false;busy=false;clearTimeout(timer);credentials=null;
-    fast.reset();feed.stop();latestFeed=lastPacket=lastRoster=motionUntil=0;closed=false;signalCursor=lastContact=lastHeartbeat=serverRTT=0;flagDirect=null;peerMap.clear();desiredPosture=null;postureRevision=ackRevision=0;wake=false;wave=jump=0;lastPose='';after=unread=0;messages.clear();input.value='';sending=false;
-    if(dialog.open)dialog.close();badge.hidden=true;$('#chat-error').textContent='';setMode('off',0);
+    fast.reset();feed.stop();latestFeed=lastPacket=lastRoster=motionUntil=0;closed=false;signalCursor=lastContact=lastHeartbeat=serverRTT=0;flagDirect=null;peerMap.clear();desiredPosture=null;postureRevision=ackRevision=0;wake=false;wave=jump=0;lastPose='';after=unread=0;messages.clear();composer.reset();
+    if(dialog.open)dialog.close();badge.hidden=true;setMode('off',0);
     if(old){const url='/api/room/leave',data=JSON.stringify({token:old.token});
       if(!navigator.sendBeacon?.(url,new Blob([data],{type:'application/json'})))fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:data,keepalive:true}).catch(()=>{});
     }
   }
-  form.addEventListener('submit',async e=>{
-    e.preventDefault();if(mode!=='live'||sending||!input.value.trim())return;
-    const generation=epoch,draft=input.value.trim();if([...draft].length>180)return;
-    const nonce=form.dataset.draft===draft&&form.dataset.nonce?form.dataset.nonce:crypto.randomUUID();
-    form.dataset.draft=draft;form.dataset.nonce=nonce;sending=true;send.disabled=true;$('#chat-error').textContent='';
-    try{const data=await api('chat',{body:draft,nonce});if(epoch!==generation)return;
-      if(input.value.trim()===draft)input.value='';delete form.dataset.nonce;delete form.dataset.draft;
-      addMessages([data.message],true,false,data.now??data.message.sent);fast.chat(data.message.id);log.scrollTop=log.scrollHeight;poke();
-    }catch(e){if(epoch===generation)$('#chat-error').textContent=e.message==='slow'?'잠시 뒤에 다시 보내 주세요.':e.message==='muted'?'운영자가 이 접속의 채팅을 일시 정지했습니다.':'메시지를 보내지 못했습니다. 다시 시도해 주세요.';}
-    finally{if(epoch===generation){sending=false;send.disabled=mode!=='live'||!input.value.trim();}}
-  });
-  input.addEventListener('input',()=>{send.disabled=mode!=='live'||sending||!input.value.trim();});
-  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.isComposing||e.keyCode===229))e.preventDefault();});
   dialog.addEventListener('close',()=>{if(running)focus();});
   const directOption=$('#use-direct');
   if(directOption){

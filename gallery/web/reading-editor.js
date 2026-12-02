@@ -1,4 +1,4 @@
-import {maxReadings} from './content-model.js?rev=dcm8.1';
+import {maxReadings} from './content-model.js?rev=dcm8.2';
 export function makeReadingEditor({pages,dirty,ask,newId}){
   const list=document.getElementById('reading-list'),add=document.getElementById('add-reading');
   let expanded=null;

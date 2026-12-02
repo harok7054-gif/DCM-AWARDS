@@ -1,17 +1,18 @@
-import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm8.1';
-import {createMinimap} from './minimap.js?rev=dcm8.1';
-import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.1';
-import {makeSpeechLayer} from './speech.js?rev=dcm8.1';
-import {makeWorld} from './world.js?rev=dcm8.1';
-import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.1';
-import {makeRenderer} from './renderer.js?rev=dcm8.1';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.1';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.1';
-import {displayed} from './peer-link.js?rev=dcm8.1';
-import {makeRoom} from './room.js?rev=dcm8.1';
-import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.1';
-import {districtAtUV,districts} from './district-map.js?rev=dcm8.1';
-import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.1';
+import {bindCameraZoom} from './camera-zoom.js?rev=dcm8.2';
+import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm8.2';
+import {createMinimap} from './minimap.js?rev=dcm8.2';
+import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.2';
+import {makeSpeechLayer} from './speech.js?rev=dcm8.2';
+import {makeWorld} from './world.js?rev=dcm8.2';
+import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.2';
+import {makeRenderer} from './renderer.js?rev=dcm8.2';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.2';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.2';
+import {displayed} from './peer-link.js?rev=dcm8.2';
+import {makeRoom} from './room.js?rev=dcm8.2';
+import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.2';
+import {districtAtUV,districts} from './district-map.js?rev=dcm8.2';
+import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.2';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -25,6 +26,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   const qs=s=>document.querySelector(s),keys=new Set();
   const viewButton=qs('#toggle-view'),sitButton=qs('#toggle-sit'),feedback=qs('#avatar-feedback');
   let player={...viewpoints.hall},active=false,third=true,frameId=0,dirty=true,previous=0,lastDraw=0;
+  let zoom=1;
   let seat=null,walking=false,stride=0,waveStart=-10000,jumpStart=-10000,wasAnimated=false;
   let pointer=null,route=[],action={},selected=null,lastPlace='',lastAction='',timer=0,admissionOrigin=null;
   const speech=makeSpeechLayer(qs('#speech-layer')),meditate=qs('#meditate');
@@ -63,6 +65,10 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
       info(assigned?'가까운 빈자리로 옮겨 앉았습니다.':'벤치 앞 바닥에 앉았습니다.');
     },resetInput,focus});
   function info(msg){feedback.textContent=msg;clearTimeout(timer);timer=setTimeout(()=>feedback.textContent='',1700);}
+  bindCameraZoom(canvas,qs('#tour-zoom'),qs('#zoom-value'),()=>active&&!dialogOpen(),(value,wheel)=>{
+    zoom=value;dirty=true;
+    if(wheel)info(value+'배');
+  });
   function refreshControls(){
     viewButton.querySelector('b').textContent=third?'3인칭':'1인칭';
     viewButton.setAttribute('aria-label',(third?'3인칭':'1인칭')+' 시점 · '+(third?'1인칭':'3인칭')+'으로 전환');
@@ -129,7 +135,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   function camera(t){
     const ground=seat?floorY(player.x,player.z):feet.y,lift=0;
     const eye=ground+(seat?seat.seat+.90:1.64)+lift;
-    if(!third)return {...player,y:eye};
+    if(!third)return {...player,y:eye,zoom};
     const sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
     const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
     const nearStage=limit((13-Math.hypot(player.x-uptStage.x,player.z-uptStage.z))/4,0,1);
@@ -143,8 +149,8 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
       const ceiling=inside(x,z)?3.94:(Math.abs(x+18)<2.9&&Math.abs(z-11.1)<2.9?2.93:Infinity);
       if(!architecturalClear(x,z,.11)||y<floorY(x,z)+.24||y>ceiling)break;last=d;
     }
-    if(last<.47)return {...player,y:eye,close:true};
-    return {x:player.x-sn*last+cs*last*shoulder,z:player.z+cs*last+sn*last*shoulder,y:focal-Math.tan(cameraPitch)*last+.17,yaw:player.yaw,pitch:cameraPitch};
+    if(last<.47)return {...player,y:eye,zoom,close:true};
+    return {x:player.x-sn*last+cs*last*shoulder,z:player.z+cs*last+sn*last*shoulder,y:focal-Math.tan(cameraPitch)*last+.17,yaw:player.yaw,pitch:cameraPitch,zoom};
   }
   function frame(t){
     if(!active)return;
