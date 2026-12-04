@@ -1,5 +1,5 @@
-import {basis} from './world.js?rev=dcm8.3';
-import {screenPoint} from './wayfinding.js?rev=dcm8.3';
+import {basis} from './world.js?rev=dcm9';
+import {screenPoint} from './wayfinding.js?rev=dcm9';
 
 export const speechDuration=10000;
 export function speechExpiry(sent,serverNow,localNow){

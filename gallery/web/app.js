@@ -1,18 +1,20 @@
-import {makeConcertPlayer} from './concert-player.js?rev=dcm8.3';
-import {makeDistrictBoard} from './district-board.js?rev=dcm8.3';
-import {defaultConcert,branchLabels} from './venue-settings.js?rev=dcm8.3';
-import {mountAwards} from './award-panel.js?rev=dcm8.3';
-import {makeReadingRoom} from './reading-room.js?rev=dcm8.3';
-import {exhibitPosition} from './placements.js?rev=dcm8.3';
-import {bounds} from './layout.js?rev=dcm8.3';
-import {makeMusicPlayer} from './music.js?rev=dcm8.3';
-import {defaultContent,starterReadings} from './content-model.js?rev=dcm8.3';
+import {starterNicknames} from './nicknames.js?rev=dcm9';
+import {makeNicknameDialog} from './nickname-dialog.js?rev=dcm9';
+import {makeConcertPlayer} from './concert-player.js?rev=dcm9';
+import {makeDistrictBoard} from './district-board.js?rev=dcm9';
+import {defaultConcert,branchLabels} from './venue-settings.js?rev=dcm9';
+import {mountAwards} from './award-panel.js?rev=dcm9';
+import {makeReadingRoom} from './reading-room.js?rev=dcm9';
+import {exhibitPosition} from './placements.js?rev=dcm9';
+import {bounds} from './layout.js?rev=dcm9';
+import {makeMusicPlayer} from './music.js?rev=dcm9';
+import {defaultContent,starterReadings} from './content-model.js?rev=dcm9';
 const qs=(s)=>document.querySelector(s);
 // A previous homepage can outlive a deployment in a browser or intermediary cache.
-if(!qs('#move-stick')){
+if(!qs('#nickname-dialog')){
   const target=new URL(location.href);
-  if(target.searchParams.get('dcm_page')!=='dcm8.3'){
-    target.searchParams.set('dcm_page','dcm8.3');location.replace(target.href);
+  if(target.searchParams.get('dcm_page')!=='dcm9'){
+    target.searchParams.set('dcm_page','dcm9');location.replace(target.href);
   }
 } else {
 const many=(s)=>Array.from(document.querySelectorAll(s));
@@ -47,6 +49,7 @@ const artDialog=qs('#art-dialog'),mapDialog=qs('#map-dialog'),helpDialog=qs('#he
 const tourPanel=qs('#tour'),page=qs('#page');let works=[],readings=[],garden=null,contentVersion=-1,selected=0,filter='전체',tour=null,pending=null,turn=0,slide=0,noticeTimer;
 let ambient=null,noiseSource=null,soundEnabled=false,soundChoice=null,musicTitle='';
 let concert=defaultConcert(),inConcert=false,stageSound=null,regularWanted=false,audioEpoch=0;
+let availableNames=starterNicknames;
 let editionTag='',checkPending=false,catalogIdentity='';
 const board=makeDistrictBoard(()=>tour?.resetInput());
 const concertPlayer=makeConcertPlayer({changed:displayAudio,toggle(on){stageSound=on;syncConcert();}});
@@ -123,8 +126,9 @@ function setNav(){const c=qs('#collection').getBoundingClientRect();const atWork
 }window.addEventListener('scroll',setNav,{passive:true});setNav();
 async function exhibition(){
   let d;
-  try{const res=await fetch('/api/exhibit?format=7');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;editionTag=res.headers.get('etag')||'';}
+  try{const res=await fetch('/api/exhibit?format=9');if(!res.ok)throw Error();d=await res.json();contentVersion=d.version;editionTag=res.headers.get('etag')||'';}
   catch{const base=await fetch('/exhibition.json');if(!base.ok)throw Error('catalog');d=defaultContent(await base.json());}
+  availableNames=d.nicknames||starterNicknames;
   works=d.works;garden=d.garden;readings=Array.isArray(d.readings)?d.readings:starterReadings();
   catalogIdentity=JSON.stringify([works,garden,d.music]);
   concert=d.concert||defaultConcert();board.update(d.districtNews||{});syncConcert();
@@ -150,10 +154,10 @@ async function checkEdition(){
   if(document.hidden||!garden||checkPending)return;
   checkPending=true;
   try{
-    const r=await fetch('/api/exhibit?format=7',{headers:editionTag?{'If-None-Match':editionTag}:{}});
+    const r=await fetch('/api/exhibit?format=9',{headers:editionTag?{'If-None-Match':editionTag}:{}});
     if(r.status!==200)return;
     const d=await r.json();if(d.version<contentVersion)return;
-    editionTag=r.headers.get('etag')||'';contentVersion=d.version;
+    editionTag=r.headers.get('etag')||'';contentVersion=d.version;availableNames=d.nicknames||starterNicknames;
     concert=d.concert||defaultConcert();board.update(d.districtNews||{});readings=d.readings||[];syncConcert();
     const banner=qs('#catalog-change');if(banner)banner.hidden=JSON.stringify([d.works,d.garden,d.music])===catalogIdentity;
   }catch{}finally{checkPending=false;}
@@ -229,7 +233,7 @@ many('[data-map]').forEach(b=>b.addEventListener('click',openMap));many('[data-h
 function hudAction(label,name){qs('#walk-next span:last-child').textContent=label;icon(qs('#walk-next [data-icon]'),name);}
 let returnFocus=null;
 function prepareTour(){
-  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm8.3'),exp]).then(([lib])=>lib.createTour(works,{garden,venueChanged,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
+  if(!pending)pending=Promise.all([import('./tour.js?rev=dcm9'),exp]).then(([lib])=>lib.createTour(works,{garden,venueChanged,openBallot,openKeeper,openReading,openGarden:showGarden,openArt:showArt,locationChanged:s=>qs('#tour-location').textContent=s,actionChanged:hudAction,onExit:leave})).catch(e=>{pending=null;throw e;});
   return pending;
 }
 for(const button of many('.hero-actions [data-enter]')){
@@ -237,9 +241,18 @@ for(const button of many('.hero-actions [data-enter]')){
   if(matchMedia('(hover:hover) and (pointer:fine)').matches)button.addEventListener('pointerenter',warm,{once:true,passive:true});
   button.addEventListener('focus',warm,{once:true});
 }
+const chooseName=makeNicknameDialog(qs('#nickname-dialog'),async()=>{
+  await exp.catch(()=>{});await checkEdition();return availableNames;
+});
+let visitorName='';
 async function enter(place,workId=null,districtId=null){
   const opening=tourPanel.hidden,serial=++turn;
-  if(opening){returnFocus=document.activeElement;regularWanted=soundEnabled||(soundChoice!==false&&music.available());
+  if(opening){
+    returnFocus=document.activeElement;
+    many('dialog[open]').filter(d=>d.id!=='nickname-dialog').forEach(d=>d.close());
+    const name=await chooseName();
+    if(!name||serial!==turn)return;
+    visitorName=name;regularWanted=soundEnabled||(soundChoice!==false&&music.available());
     if(place!=='upt'&&regularWanted&&!soundEnabled)void startRegular();
   }
   many('dialog[open]').forEach(d=>d.close());tourPanel.hidden=false;page.inert=true;document.body.classList.add('touring');
@@ -250,7 +263,7 @@ async function enter(place,workId=null,districtId=null){
     }
     if(serial!==turn)return;
     if(opening&&soundChoice!==false&&music.available()&&!regularWanted){regularWanted=true;if(place!=='upt')void startRegular();}
-    qs('#walk-next').disabled=false;tour.start(place);if(workId)tour.workView(workId);
+    qs('#walk-next').disabled=false;tour.start(place,visitorName);if(workId)tour.workView(workId);
     if(districtId)tour.districtView(districtId);void checkEdition();
   }catch(e){if(serial!==turn)return;leave();notice('3D 화면을 열 수 없습니다. 작품 도록에서 작품을 감상하실 수 있습니다.');console.error(e);}
 }
@@ -266,6 +279,6 @@ qs('#art-dialog').addEventListener('keydown',e=>{if(voteDialog.open)return;if(e.
 qs('#map-district-form').addEventListener('submit',e=>{e.preventDefault();enter('districts',null,qs('#map-district').value);});
 qs('#map-work-form')?.addEventListener('submit',e=>{e.preventDefault();const id=qs('#map-work').value;if(id)enter('hall',id);});
 const initialPlace=new URLSearchParams(location.search).get('visit');
-if(['outside','upt','districts'].includes(initialPlace))void enter(initialPlace);
+if(!location.hash||initialPlace)void enter(['outside','upt','districts'].includes(initialPlace)?initialPlace:'hall');
 
 }

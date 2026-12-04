@@ -1,18 +1,21 @@
-import {bindCameraZoom} from './camera-zoom.js?rev=dcm8.3';
-import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm8.3';
-import {createMinimap} from './minimap.js?rev=dcm8.3';
-import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm8.3';
-import {makeSpeechLayer} from './speech.js?rev=dcm8.3';
-import {makeWorld} from './world.js?rev=dcm8.3';
-import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm8.3';
-import {makeRenderer} from './renderer.js?rev=dcm8.3';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm8.3';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm8.3';
-import {displayed} from './peer-link.js?rev=dcm8.3';
-import {makeRoom} from './room.js?rev=dcm8.3';
-import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm8.3';
-import {districtAtUV,districts} from './district-map.js?rev=dcm8.3';
-import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm8.3';
+import {makeFootprints} from './footprints.js?rev=dcm9';
+import {makeNameplates,visibleHead} from './nameplates.js?rev=dcm9';
+import {guestLabel} from './nicknames.js?rev=dcm9';
+import {bindCameraZoom} from './camera-zoom.js?rev=dcm9';
+import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm9';
+import {createMinimap} from './minimap.js?rev=dcm9';
+import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm9';
+import {makeSpeechLayer} from './speech.js?rev=dcm9';
+import {makeWorld} from './world.js?rev=dcm9';
+import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm9';
+import {makeRenderer} from './renderer.js?rev=dcm9';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm9';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm9';
+import {displayed} from './peer-link.js?rev=dcm9';
+import {makeRoom} from './room.js?rev=dcm9';
+import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm9';
+import {districtAtUV,districts} from './district-map.js?rev=dcm9';
+import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm9';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -29,6 +32,8 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   let zoom=1;
   let seat=null,walking=false,stride=0,waveStart=-10000,jumpStart=-10000,wasAnimated=false;
   let pointer=null,route=[],action={},selected=null,lastPlace='',lastAction='',timer=0,admissionOrigin=null;
+  const snow=makeFootprints(world.faces);
+  const names=makeNameplates(qs('#name-layer'));
   const speech=makeSpeechLayer(qs('#speech-layer')),meditate=qs('#meditate');
   let areaKey=null,areaX,areaZ,lastPerformance=-1000;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -52,7 +57,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const age=performance.now()-waveStart;
     return {...networkPose(),posture:seat?(seat.id?'bench':'ground'):'stand',seat:seat?.id||null,waveAge:age>=0&&age<1300?Math.round(age):-1};
   },
-    spoken:speech.add,changed:()=>{dirty=true;},admitted(slot){
+    snow,spoken:speech.add,chatPaused:speech.clear,changed:()=>{dirty=true;},admitted(slot){
       if(seat)return;
       if(!admissionOrigin||!active||slot===1||Math.hypot(player.x-admissionOrigin.x,player.z-admissionOrigin.z)>.12)return;
       const spot=arrivalSpot(admissionOrigin,slot);player.x=spot.x;player.z=spot.z;
@@ -100,7 +105,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     return {x:player.x,z:player.z,height:feet.y,yaw:Math.atan2(Math.sin(player.yaw),Math.cos(player.yaw))};
   }
   function takeSeat(spot,from){
-    seat=spot||{...groundSeatOrigin(from),id:null,seat:.39};
+    snow.resetStride();seat=spot||{...groundSeatOrigin(from),id:null,seat:.39};
     player.x=seat.x;player.z=seat.z;bodyYaw=player.yaw=seat.yaw;feet=placeFeet(player.x,player.z);
     jumpStart=-10000;refreshControls();dirty=true;
   }
@@ -134,7 +139,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
   }
   function camera(t){
     const ground=seat?floorY(player.x,player.z):feet.y,lift=0;
-    const eye=ground+(seat?seat.seat+.90:1.64)+lift;
+    const eye=ground+(seat?seat.seat+.70:1.17)+lift;
     if(!third)return {...player,y:eye,zoom};
     const sn=Math.sin(player.yaw),cs=Math.cos(player.yaw);
     const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
@@ -142,12 +147,12 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const shoulder=Math.min(.225,.22*aspect)*(1-.55*nearStage);
     const range=4.12+nearStage*(limit(4.9/Math.max(.35,aspect),6.1,12)-4.12);
     const cameraPitch=limit(player.pitch-.17,-.97,.66);
-    const focal=ground+(seat?seat.seat+.58:1.20)+lift;
+    const focal=ground+(seat?seat.seat+.49:1.04)+lift;
     let last=0;
     for(let d=.12;d<=range;d+=.12){
       const x=player.x-sn*d+cs*d*shoulder,z=player.z+cs*d+sn*d*shoulder,y=focal-Math.tan(cameraPitch)*d+.17;
       const ceiling=inside(x,z)?3.94:(Math.abs(x+18)<2.9&&Math.abs(z-11.1)<2.9?2.93:Infinity);
-      if(!architecturalClear(x,z,.11)||y<floorY(x,z)+.24||y>ceiling)break;last=d;
+      if(!architecturalClear(x,z,.11,y-.08,y+.08)||y<floorY(x,z)+.24||y>ceiling)break;last=d;
     }
     if(last<.47)return {...player,y:eye,zoom,close:true};
     return {x:player.x-sn*last+cs*last*shoulder,z:player.z+cs*last+sn*last*shoulder,y:focal-Math.tan(cameraPitch)*last+.17,yaw:player.yaw,pitch:cameraPitch,zoom};
@@ -176,8 +181,9 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
         if(norm){bodyYaw=player.yaw;const k=dt*3.65/Math.max(1,norm),s=Math.sin(player.yaw),c=Math.cos(player.yaw);moving=move(k*(fw*s+side*c),k*(-fw*c+side*s))||moving;}
       }
     }
-    const beforeY=feet.y;
+    const beforeY=feet.y,fromX=player.x,fromZ=player.z,landed=feet.grounded;
     moving=!seat&&advanceWalker(player,feet,travelX,travelZ,dt);
+    snow.travel(fromX,fromZ,player.x,player.z,!seat&&landed&&feet.grounded&&Math.abs(feet.y)<.01,room.worldTime());
     if(route.length&&Math.hypot(travelX,travelZ)>.001){
       stalled=moving?0:stalled+dt;if(stalled>.65){resetInput();info('다른 바닥 지점을 선택해 주세요.');}
     }
@@ -197,14 +203,16 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const skyTick=t-lastDraw>=(renderer.hardware?150:420);
     if((dirty||animate||wasAnimated||stageTick||skyTick)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
       const cam=camera(t),people=[];
-      if(third&&!cam.close)people.push({x:player.x,z:player.z,yaw:bodyYaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
+      if(third&&!cam.close)people.push({id:'self',name:room.name(),x:player.x,z:player.z,yaw:bodyYaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
       for(const p of peers){
         const pos=displayed(p,t),{x,z}=pos;
         const s=p.seat?seats.find(a=>a.id===p.seat):null;
         const ground=p.posture==='stand'&&pos.y!=null?Math.min(pos.y,supportY(x,z)):floorY(x,z);
-        people.push({x,z,yaw:pos.yaw,ground,lift:p.posture==='stand'&&pos.y!=null?Math.max(0,pos.y-ground):(p.jumpStart?jumpHeight(t-p.jumpStart):0),walking:p.walking&&t-p.at<600,stride:t*.009,sitting:p.posture!=='stand',seatHeight:s?.seat??.39,wave:p.waveEnd>t?limit(1-(p.waveEnd-t)/waveDuration,.001,1):0,skinIndex:p.slot-1});
+        people.push({id:p.uid,name:guestLabel(p.nickname,p.slot),x,z,yaw:pos.yaw,ground,lift:p.posture==='stand'&&pos.y!=null?Math.max(0,pos.y-ground):(p.jumpStart?jumpHeight(t-p.jumpStart):0),walking:p.walking&&t-p.at<600,stride:t*.009,sitting:p.posture!=='stand',seatHeight:s?.seat??.39,wave:p.waveEnd>t?limit(1-(p.waveEnd-t)/waveDuration,.001,1):0,skinIndex:p.slot-1});
       }
+      names.draw(cam,canvas.clientWidth/Math.max(1,canvas.clientHeight),people);
       const geometry=avatarFaces(people,cam);drawDestination(geometry,destination,markerAge);
+      snow.draw(geometry,cam,room.worldTime(),renderer.hardware);
       drawUptPerformance(geometry,uptStage,t,cam,reducedMotion.matches);
       if(stageNearby)lastPerformance=t;
       if((!third||cam.close)&&waveAge<waveDuration)firstPersonWave(geometry,cam,Math.max(0,waveAge/waveDuration),room.slot()-1);
@@ -213,22 +221,22 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     if(speech.active()&&!document.hidden){
       const cam=camera(t),positions=new Map(peers.map(p=>[p.uid,p]));
       speech.draw(t,cam,canvas.clientWidth/Math.max(1,canvas.clientHeight),id=>{
-        if(id===room.uid())return (!third||cam.close)?'self':[player.x,seat?floorY(player.x,player.z)+seat.seat+1.28:feet.y+1.98,player.z];
+        if(id===room.uid())return (!third||cam.close)?'self':[player.x,seat?floorY(player.x,player.z)+seat.seat+1.12:feet.y+1.60,player.z];
         const p=positions.get(id);if(!p)return null;const pos=displayed(p,t);
         const s=seats.find(v=>v.id===p.seat);
-        const y=p.posture==='stand'?(pos.y??floorY(pos.x,pos.z))+1.98:floorY(pos.x,pos.z)+(s?.seat??.39)+1.28;
-        return [pos.x,y,pos.z];
+        const y=p.posture==='stand'?(pos.y??floorY(pos.x,pos.z))+1.60:floorY(pos.x,pos.z)+(s?.seat??.39)+1.12;
+        const head=[pos.x,y,pos.z];return visibleHead(cam,head)?head:null;
       });
     }
     frameId=requestAnimationFrame(frame);
   }
   function go(preset){
-    stand(false);resetInput();selected=null;jumpStart=waveStart=-10000;
+    snow.resetStride();stand(false);resetInput();selected=null;jumpStart=waveStart=-10000;
     player={...(viewpoints[preset]||viewpoints.hall)};bodyYaw=player.yaw;feet=placeFeet(player.x,player.z);admissionOrigin={x:player.x,z:player.z};
     refreshControls();dirty=true;hud();if(active)room.signal('pose');
   }
-  function start(preset){
-    go(preset);if(!active){active=true;previous=0;lastDraw=-1000;room.start(preset);frameId=requestAnimationFrame(frame);}focus();
+  function start(preset,nickname){
+    go(preset);if(!active){active=true;previous=0;lastDraw=-1000;room.start(preset,nickname);frameId=requestAnimationFrame(frame);}focus();
   }
   function workView(id){
     const a=world.art.find(v=>v.id===id);if(!a)return;
@@ -254,7 +262,7 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     else if(action.type==='next'){const i=works.findIndex(w=>w.id===selected);workView(works[(i+1)%works.length].id);}
     hud();
   }
-  function stop(){active=false;areaKey=null;areaX=areaZ=undefined;lastPlace='';seat=null;cancelAnimationFrame(frameId);clearTimeout(timer);feedback.textContent='';resetInput();speech.clear();room.stop();}
+  function stop(){active=false;areaKey=null;areaX=areaZ=undefined;lastPlace='';seat=null;cancelAnimationFrame(frameId);clearTimeout(timer);feedback.textContent='';resetInput();speech.clear();names.clear();room.stop();}
   window.addEventListener('keydown',e=>{
     if(!active||dialogOpen()||e.ctrlKey||e.altKey||e.metaKey||e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])'))return;
     const k=tourKey(e);if(e.isComposing&&!gameCodes.has(e.code))return;

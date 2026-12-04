@@ -1,5 +1,5 @@
-import {bridge, floorY, gazebo, scalePlan, streetLamps} from './layout.js?rev=dcm8.3';
-import {uptStage} from './venue-layout.js?rev=dcm8.3';
+import {bridge, floorY, gazebo, scalePlan, streetLamps} from './layout.js?rev=dcm9';
+import {uptStage} from './venue-layout.js?rev=dcm9';
 
 const tau = Math.PI*2;
 const hex = s => [0,2,4].map(i => parseInt(s.slice(i,i+2),16)/255);

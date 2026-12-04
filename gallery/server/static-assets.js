@@ -2,7 +2,7 @@ import {audioByteRange} from './audio.js';
 // Versioned scripts are reusable until the next release. HTML is the uncached entry point.
 export async function staticAssetReply(request,url,{type,size,digest},read){
   const html=type.startsWith('text/html'),audio=type.startsWith('audio/'),tag='"'+digest+'"';
-  const versioned=url.searchParams.get('rev')==='dcm8.3'&&/\.(?:css|js)$/.test(url.pathname);
+  const versioned=url.pathname!=='/daylight.js'&&url.searchParams.get('rev')==='dcm9'&&/\.(?:css|js)$/.test(url.pathname);
   const headers={'content-type':type,'x-content-type-options':'nosniff','cache-control':html?'private, no-store':versioned?'public, max-age=31536000, immutable':'private, no-cache'};
   if(!html){
     headers.etag=tag;

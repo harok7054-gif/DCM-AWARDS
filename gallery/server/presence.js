@@ -3,7 +3,7 @@ const roomSamples=new WeakMap();
 async function roomSample(db){
   const now=Date.now(),recent=roomSamples.get(db);
   if(recent&&now-recent.at<85)return recent.rows;
-  const sql='SELECT uid,slot,x,z,height,yaw,posture,seat,walking,wave,jump,seen,direct,(SELECT MAX(id) FROM gallery_messages) AS latestChat FROM gallery_visitors WHERE seen>? ORDER BY slot';
+  const sql='SELECT uid,slot,nickname,x,z,height,yaw,posture,seat,walking,wave,jump,seen,direct,(SELECT MAX(id) FROM gallery_messages) AS latestChat FROM gallery_visitors WHERE seen>? ORDER BY slot';
   const rows=(await db.prepare(sql).bind(now-65000).all()).results;
   roomSamples.set(db,{at:now,rows});return rows;
 }
@@ -33,12 +33,12 @@ export async function presenceStream(req,db){
           if(!rows.some(v=>v.uid===viewer.uid)){controller.close();return;}
           const next=new Map(),changes=[];
           for(const r of rows){if(r.uid===viewer.uid)continue;const {latestChat,...v}=r;
-            const sig=[v.x,v.z,v.height,v.yaw,v.posture,v.seat,v.walking,v.wave,v.jump].join('|');
+            const sig=[v.nickname,v.x,v.z,v.height,v.yaw,v.posture,v.seat,v.walking,v.wave,v.jump].join('|');
             next.set(v.uid,sig);if(previous.get(v.uid)!==sig)changes.push(v);
           }
           let messages=[];
           if(rows[0].latestChat>after){
-            const query=await db.prepare('SELECT id,uid,slot,sent,body FROM gallery_messages WHERE id>? AND sent>? ORDER BY id DESC LIMIT 50').bind(after,now-1800000).all();
+            const query=await db.prepare('SELECT id,uid,slot,nickname,sent,body FROM gallery_messages WHERE id>? AND sent>? ORDER BY id DESC LIMIT 50').bind(after,now-1800000).all();
             messages=query.results.reverse();after=Math.max(after,rows[0].latestChat,messages.at(-1)?.id||0);
           }
           const gone=[...previous.keys()].filter(id=>!next.has(id));previous=next;n++;

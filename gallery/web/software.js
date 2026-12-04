@@ -1,8 +1,8 @@
 // A small triangle rasterizer for browsers without WebGL. Camera and geometry are shared
 // with the GPU path. Perspective-correct UVs and a depth buffer preserve room occlusion.
-import {sampleLightField} from './park-lights.js?rev=dcm8.3';
-import {dot,minus} from './world.js?rev=dcm8.3';
-import {inside, bounds, scalePlan} from './layout.js?rev=dcm8.3';
+import {sampleLightField} from './park-lights.js?rev=dcm9';
+import {dot,minus} from './world.js?rev=dcm9';
+import {inside, bounds, eastWindow} from './layout.js?rev=dcm9';
 const NEAR=.065;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function mipChain(image,c){
@@ -133,7 +133,7 @@ export function softwareRenderer(ctx,world,imgs){
         corners.every(p=>p[1]<-p[2]*vertical)||corners.every(p=>p[1]>p[2]*vertical));
     }
     const skipPark=inside(camera.x,camera.z)&&!openingVisible(-bounds.door-.12,bounds.door+.12,bounds.front-.32,bounds.front-.32,0,3.82)&&
-      !openingVisible(bounds.right-.26,bounds.right-.26,3.61*scalePlan,5.52*scalePlan,.96,3.25);
+      !openingVisible(bounds.right-.26,bounds.right-.26,eastWindow.nearZ-.06,eastWindow.farZ+.06,eastWindow.sill-.04,eastWindow.lintel+.08);
     for(const group of [world.faces,people])for(const f of group){
       if(skipPark&&f.outdoor)continue;
       if(f.radius!==undefined){

@@ -20,41 +20,59 @@ function model(faces,a,distant=false){
     }
     for(let i=0;i<6;i++)faces.push(makeFace(quadIndices[i].map(j=>points[j]),rgb(color,light[i])));
   }
-  const sit=a.sitting,seatHeight=a.seatHeight??.40;
-  const hip=sit?seatHeight+.015:.79,torso=hip+.30;
-  const coat=palette[(a.skinIndex||0)%palette.length],face=skin[(a.skinIndex||0)%skin.length];
-  const stride=a.stride||0,wave=a.wave||0;
-  // Two articulated legs tuck under the body when the visitor sits.
-  for(const side of [-1,1]){
-    const x=side*.121;
-    if(sit){part(x,hip-.008,-.153,.182,.18,.43,'38434a');part(x,hip-.23,-.33,.16,.36,.17,'424c50');part(x,Math.max(.09,hip-.44),-.385,.19,.16,.27,'393630');}
-    else{const angle=side*Math.sin(stride)*.32*(a.walking?1:0);
-      part(x,hip-.36*Math.cos(angle),-.36*Math.sin(angle),.185,.72,.198,'414c51',angle);
-      part(x,hip-.68*Math.cos(angle),-.68*Math.sin(angle)-.04,.203,.18,.29,'3c3834',angle);}
-  }
-  if(distant){
-    part(0,torso,0,.51,.70,.34,coat);part(0,torso+.54,0,.30,.32,.28,face);
-    part(0,torso+.72,0,.33,.10,.31,'454944');
-    for(const side of [-1,1]){
-      const waving=side===1&&wave>0,roll=waving?2.1+.18*Math.sin(wave*Math.PI*7):side*.09;
-      part(side*.29+Math.sin(roll)*.20,torso+.23-Math.cos(roll)*.2,0,.145,.43,.16,coat,0,roll);
+  // Octagonal rings soften the silhouette while keeping the distant model inexpensive.
+  function rounded(x,y,z,w,h,d,color){
+    const rim=[[-.68,-1],[.68,-1],[1,-.66],[1,.66],[.68,1],[-.68,1],[-1,.66],[-1,-.66]];
+    const ring=(dy,k)=>rim.map(([u,v])=>transform([x+u*w*k/2,y+dy,z+v*d*k/2]));
+    const low=ring(-h/2,.84),mid=ring(-h*.25,1),upper=ring(h*.30,1),top=ring(h/2,.87);
+    for(let i=0;i<8;i++){
+      const j=(i+1)%8,shade=1-.09*(1+rim[i][0]);
+      for(const [lower,higher,k] of [[low,mid,.91],[mid,upper,1],[upper,top,1.06]])
+        faces.push(makeFace([lower[i],lower[j],higher[j],higher[i]],rgb(color,shade*k)));
+      faces.push(makeFace([top[i],top[j],transform([x,y+h/2,z]),top[i]],rgb(color,1.06)));
     }
-    return;
   }
-  part(0,torso,0,.49,.65,.32,coat);part(0,torso+.29,0,.39,.12,.29,coat);
-  part(0,torso+.38,0,.31,.095,.275,'d1b68f');
-  part(-.10,torso+.24,-.175,.085,.21,.043,'d1b68f');
-  part(0,torso+.55,-.012,.30,.29,.282,face);
-  part(0,torso+.715,.003,.34,.115,.307,'454944');part(0,torso+.78,.008,.275,.055,.25,'545851');
-  part(0,torso+.59,.136,.285,.195,.035,'50423a');
-  for(const eye of [-.065,.065])part(eye,torso+.569,-.156,.028,.027,.014,'51463c');
+  const sit=a.sitting,hip=sit?(a.seatHeight??.39)+.015:.50;
+  const index=a.skinIndex||0,coat=palette[index%palette.length],face=skin[index%skin.length];
+  const hat=['8c5149','657d87','72876b','827692','ad825a','63768a','9a705e','688a84'][index%8];
+  const stride=a.walking?Math.sin(a.stride||0):0,wave=a.wave||0;
   for(const side of [-1,1]){
-    const raised=side===1&&wave>0;
-    const roll=raised?(.93+Math.sin(wave*Math.PI*7)*.105)*2.15:side*.095;
-    const pitch=!raised&&a.walking?-side*Math.sin(stride)*.28:sit?-.26:0;
-    const down=(len)=>[side*.294+Math.sin(roll)*len,torso+.235-Math.cos(pitch)*Math.cos(roll)*len,-Math.sin(pitch)*len];
-    part(...down(.197),.148,.39,.185,coat,pitch,roll);
-    part(...down(.433),.14,.13,.154,face,pitch,roll);
+    const x=side*.132,bend=side*stride*.42;
+    if(sit){
+      part(x,hip-.032,-.12,.21,.16,.34,'44535a');
+      part(x,hip-.14,-.255,.18,.25,.17,'44535a');
+      part(x,Math.max(.08,hip-.27),-.29,.215,.145,.255,'51433b');
+    }else{
+      part(x,hip-.20*Math.cos(bend),-.20*Math.sin(bend),.203,.40,.21,'44535a',bend);
+      part(x,hip-.408*Math.cos(bend),-.408*Math.sin(bend)-.04,.23,.18,.29,'51433b',bend);
+    }
+  }
+  const body=distant?part:rounded;
+  body(0,hip+.18,.003,.52,.50,.36,coat);
+  body(0,hip+.625,-.016,.46,.405,.397,face);
+  body(0,hip+.823,-.006,.505,.19,.433,hat);
+  part(0,hip+.76,-.008,.492,.080,.426,'eee3c7');
+  body(.014,hip+.954,0,.139,.133,.135,'eee3c7');
+  if(!distant){
+    const hair=['574238','443d39','614b3c','4d3932'][index%4];
+    rounded(0,hip+.658,.141,.425,.15,.118,hair);
+    for(const side of [-1,1])part(side*.19,hip+.621,.035,.054,.11,.16,hair);
+    part(.095,hip+.249,.194,.086,.204,.038,'dfb172',0,.10);
+    part(-.002,hip+.302,.205,.08,.14,.04,'ebc48d',0,-.10);
+    rounded(0,hip+.393,0,.445,.112,.38,'e8bc80');
+    part(-.122,hip+.288,-.197,.096,.16,.043,'e8bc80',0,-.08);
+    for(const side of [-1,1]){
+      part(side*.102,hip+.63,-.218,.043,.049,.022,'40362f');
+      part(side*.155,hip+.578,-.211,.062,.025,.014,'cf947e');
+    }
+    part(0,hip+.55,-.218,.049,.017,.014,'976959');
+  }
+  for(const side of [-1,1]){
+    const raised=side===1&&wave>0,roll=raised?2.19+.18*Math.sin(wave*Math.PI*7):side*.13;
+    const pitch=raised?0:sit?-.34:-side*stride*.31;
+    const arm=len=>[side*.256+Math.sin(roll)*len,hip+.304-Math.cos(pitch)*Math.cos(roll)*len,-Math.sin(pitch)*len];
+    part(...arm(.125),.17,.27,.196,coat,pitch,roll);
+    part(...arm(.289),.15,.113,.158,face,pitch,roll);
   }
 }
 export function avatarFaces(actors,camera){

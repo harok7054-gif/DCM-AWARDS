@@ -12,7 +12,8 @@
 | v8.0 운영 매뉴얼 | `operator_v8.py` | 보관한 `inputs/guide-v8.html`과 서쪽 공연장 도면 |
 | v8.1 운영 매뉴얼 | `operator_v8_1.py` | 보관한 `inputs/guide-v8_1.html`과 서쪽 공연장 도면 |
 | v8.2 운영 매뉴얼 | `operator_v8_2.py` | 보관한 `inputs/guide-v8_2.html`과 서쪽 공연장 도면 |
-| v8.3 운영 매뉴얼 | `operator_v8_3.py` | [현재 온라인 운영 안내](../../gallery/web/guide.html), 서쪽 공연장 모델 이미지, 실제 무대·좌석 좌표 |
+| v8.3 운영 매뉴얼 | `operator_v8_3.py` | 보관한 `inputs/guide-v8_3.html`, 서쪽 공연장 모델 이미지와 무대·좌석 좌표 |
+| v9.0 운영 매뉴얼 | `operator_v9.py` | [현재 온라인 운영 안내](../../gallery/web/guide.html), 기존 공원·공연장 도면과 관람객·채팅 운영 절차 |
 
 저장소 최상위 폴더에서 Python 가상환경을 만들고 아래 명령을 실행합니다. Ubuntu·Debian에서는 `fonts-noto-cjk` 패키지에 들어 있는 Noto Sans CJK Regular·Bold와 Noto Serif CJK Regular 글꼴을 사용합니다. 다른 경로에 설치된 경우 `.ttc` 파일들이 있는 폴더를 `DCM_FONT_DIR` 환경 변수로 지정하세요.
 
@@ -21,7 +22,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r docs/build/requirements.txt
 python docs/build/render_upt_concert_guide.py
-python docs/build/operator_v8_3.py
+python docs/build/operator_v9.py
 python docs/build/design_v1.py
 ```
 

@@ -1,3 +1,4 @@
+import {roomChatPolicy} from './chat-policy.js';
 import {manageAwards,publicAwards} from './awards.js';
 import {roomConfiguration,capacitySQL} from './capacity.js';
 import {defaultContent,cleanContent,exhibitForVisitors,mediaURL} from '../web/content-model.js';
@@ -18,9 +19,9 @@ export async function managementRequest(req,env,catalog){
     const schema=db.prepare(`SELECT (SELECT id FROM gallery_content LIMIT 1) AS edition,
       (SELECT 1 FROM gallery_admin_sessions LIMIT 1) AS sessions,(SELECT 1 FROM gallery_login_limits LIMIT 1) AS limits,
       (SELECT 1 FROM gallery_media_index LIMIT 1) AS media, (SELECT 1 FROM award_rounds LIMIT 1) AS awards,
-      (SELECT 1 FROM award_batches LIMIT 1) AS batches,(SELECT 1 FROM award_ballots LIMIT 1) AS ballots,(SELECT 1 FROM gallery_room_config LIMIT 1) AS room_config`);
+      (SELECT 1 FROM award_batches LIMIT 1) AS batches,(SELECT 1 FROM award_ballots LIMIT 1) AS ballots,(SELECT 1 FROM gallery_room_config LIMIT 1) AS room_config,(SELECT enabled FROM gallery_chat_policy LIMIT 1) AS chat,(SELECT id FROM gallery_snow_tracks LIMIT 1) AS snow,(SELECT nickname FROM gallery_visitors LIMIT 1) AS names`);
     await Promise.all([schema.first(),env.MEDIA.head('gallery-readiness')]);
-    return managementJSON({status:'ok',release:8,version:'8.1.0'});
+    return managementJSON({status:'ok',release:9,version:'9.0.0'});
   }
   if(path.startsWith('/api/audio/'))return serveAudio(req,env,path);
   if(mediaURL.test(path)){
@@ -31,16 +32,17 @@ export async function managementRequest(req,env,catalog){
   }
   if(path==='/api/exhibit'&&method==='GET'){
     const version=(await db.prepare('SELECT version FROM gallery_content WHERE id=1').first())?.version??0;
-    const etag='"exhibit7-'+version+'"';
+    const etag='"exhibit9-'+version+'"';
     const headers={'etag':etag,'cache-control':'no-cache'};
     if(req.headers.get('if-none-match')===etag)return new Response(null,{status:304,headers});
-    const snap=await currentRecord(db,catalog);headers.etag='"exhibit7-'+snap.version+'"';
+    const snap=await currentRecord(db,catalog);headers.etag='"exhibit9-'+snap.version+'"';
     return managementJSON({version:snap.version,...exhibitForVisitors(snap.content)},200,headers);
   }
   if(path==='/api/awards'||path.startsWith('/api/awards/'))return publicAwards(req,db,path);
   if(!path.startsWith('/api/admin/'))return managementError('missing',404);
   const denial=await adminAccess(req,env,path);if(denial)return denial;
   if(path==='/api/admin/awards'||path.startsWith('/api/admin/awards/'))return manageAwards(req,db,path,()=>currentRecord(db,catalog));
+  if(path==='/api/admin/chat-policy')return roomChatPolicy(req,db);
   if(path==='/api/admin/capacity')return roomConfiguration(req,db);
   if(path==='/api/admin/audio'&&method==='POST')return uploadAudio(req,env);
   const now=Date.now(),cut=now-65000,stmt=(sql,...a)=>db.prepare(sql).bind(...a);
@@ -54,7 +56,7 @@ export async function managementRequest(req,env,catalog){
     const input=body.content;
     // Older open editors may still publish the previous edition shape.
     if(input&&typeof input==='object'){
-      const absent=['readings','concert','districtNews'].filter(k=>!Object.hasOwn(input,k));
+      const absent=['readings','concert','districtNews','nicknames'].filter(k=>!Object.hasOwn(input,k));
       if(absent.length){const previous=(await currentRecord(db,catalog)).content;for(const k of absent)input[k]=previous[k];}
     }
     const data=cleanContent(input,catalog);
@@ -97,8 +99,8 @@ export async function managementRequest(req,env,catalog){
     await env.MEDIA.put(key,b,{httpMetadata:{contentType:'image/webp'}});await stmt('INSERT OR IGNORE INTO gallery_media_index(url) VALUES(?)','/api/media/'+key).run();return managementJSON({image:'/api/media/'+key},201);
   }
   if(path==='/api/admin/visitors'&&method==='GET'){
-    const [visitors,snap,room]=await Promise.all([stmt('SELECT uid,slot,x,z,posture,muted,seen FROM gallery_visitors WHERE seen>? ORDER BY slot',cut).all(),currentRecord(db,catalog),db.prepare('SELECT '+capacitySQL+' AS capacity').first()]);
-    return managementJSON({now,capacity:room.capacity,visitors:visitors.results.map(v=>({uid:v.uid,slot:v.slot,place:placeName(v.x,v.z,snap.content.garden),muted:!!v.muted,seen:v.seen}))});
+    const [visitors,snap,room]=await Promise.all([stmt('SELECT uid,slot,nickname,x,z,posture,muted,seen FROM gallery_visitors WHERE seen>? ORDER BY slot',cut).all(),currentRecord(db,catalog),db.prepare('SELECT '+capacitySQL+' AS capacity').first()]);
+    return managementJSON({now,capacity:room.capacity,visitors:visitors.results.map(v=>({uid:v.uid,slot:v.slot,nickname:v.nickname,place:placeName(v.x,v.z,snap.content.garden),muted:!!v.muted,seen:v.seen}))});
   }
   if(path.startsWith('/api/admin/visitors/')&&method==='POST'){
     const uid=path.slice('/api/admin/visitors/'.length),b=JSON.parse(new TextDecoder().decode(await limitedBytes(req,1000)));
@@ -113,5 +115,5 @@ export async function managementRequest(req,env,catalog){
 }
 export async function safeManagement(req,env,catalog){
   try{return await managementRequest(req,env,catalog);}
-  catch(e){if(e.awardStatus)return managementError(e.message,e.awardStatus);if(e instanceof SyntaxError||e.message==='invalid_content')return managementError('invalid_content',400);if(e.message==='too_large')return managementError('too_large',413);return managementError('unavailable',503);}
+  catch(e){if(e.message==='nickname_pool')return managementError('nickname_pool',400);if(e.awardStatus)return managementError(e.message,e.awardStatus);if(e instanceof SyntaxError||e.message==='invalid_content')return managementError('invalid_content',400);if(e.message==='too_large')return managementError('too_large',413);return managementError('unavailable',503);}
 }

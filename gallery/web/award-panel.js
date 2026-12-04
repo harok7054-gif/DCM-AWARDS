@@ -1,4 +1,4 @@
-import {awardElement as el,awardDate,awardLabels,awardMessage,awardResultView} from './award-ui.js?rev=dcm8.3';
+import {awardElement as el,awardDate,awardLabels,awardMessage,awardResultView} from './award-ui.js?rev=dcm9';
 export function mountAwards(root,{workId=null,roundId=null,standalone=false}={}){
   root.innerHTML=`<nav class="award-tabs" aria-label="투표 메뉴"><button id="ballot-tab" aria-pressed="true">투표 참여</button><button id="result-tab" aria-pressed="false">수상 발표</button></nav>
 <div class="round-tools"><label id="round-picker" hidden>회차 선택<select id="public-round"></select></label><button id="award-refresh">새로고침</button></div>

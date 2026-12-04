@@ -1,9 +1,9 @@
-import {basis} from './world.js?rev=dcm8.3';
-import {inside} from './layout.js?rev=dcm8.3';
-import {softwareRenderer} from './software.js?rev=dcm8.3';
-import {createSky,daylightAt} from './daylight.js?rev=dcm8.3';
-import {fieldSize,fieldWidth} from './park-lights.js?rev=dcm8.3';
-import {isArtwork,prepareImage,uploadTexture} from './textures.js?rev=dcm8.3';
+import {basis} from './world.js?rev=dcm9';
+import {inside} from './layout.js?rev=dcm9';
+import {softwareRenderer} from './software.js?rev=dcm9';
+import {createSky,daylightAt} from './daylight.js?rev=dcm9';
+import {fieldSize,fieldWidth} from './park-lights.js?rev=dcm9';
+import {isArtwork,prepareImage,uploadTexture} from './textures.js?rev=dcm9';
 
 const viewUniforms=`
 uniform vec3 eye, rightDir, upDir, forwardDir;

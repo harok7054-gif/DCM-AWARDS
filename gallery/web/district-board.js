@@ -1,4 +1,4 @@
-import {branchLabels} from './venue-settings.js?rev=dcm8.3';
+import {branchLabels} from './venue-settings.js?rev=dcm9';
 export function makeDistrictBoard(reset){
   const button=document.getElementById('district-news-button'),dialog=document.getElementById('district-dialog');
   const heading=document.getElementById('district-title'),posts=document.getElementById('district-articles');

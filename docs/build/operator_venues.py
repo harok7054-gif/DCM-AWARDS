@@ -18,7 +18,7 @@ from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableSty
 def build(version,minor=0):
  edition=f'{version}.{minor}'
  file_version=f'{version}_{minor}' if minor else str(version)
- guide=GALLERY/'web/guide.html' if (version,minor)>=(8,3) else INPUTS/f'guide-v{file_version}.html'
+ guide=GALLERY/'web/guide.html' if version>=9 else INPUTS/f'guide-v{file_version}.html'
  tree=html.fromstring(guide.read_text(encoding='utf-8'))
  base='https://dcm-winter-gallery.jk-park-3802.chatgpt.site'
  out=OUTPUT / f'DCM_Gallery_Operator_Guide_v{file_version}_KO.pdf'
@@ -163,6 +163,12 @@ def build(version,minor=0):
  body.extend([Image(str(GALLERY/'web/assets/district-map.webp'),width=160,height=232),Spacer(1,7)])
  section('districts')
  para(link('/?visit=districts','9지부의 뜰 입장')+'　 ·　'+link('/admin#districts','9지부 소식 편집'))
+
+ if version>=9:
+  nextPage()
+  title('닉네임과 전체 채팅 운영','관람객 입장  /  행사 진행')
+  section('social')
+  para(link('/admin#nicknames','랜덤 닉네임 편집')+'　 ·　'+link('/admin#visitors','접속자와 전체 채팅 관리'))
 
  doc=SimpleDocTemplate(str(out),pagesize=A4,leftMargin=49,rightMargin=49,topMargin=63,bottomMargin=54,title='DCM 어워즈 미술관 운영 매뉴얼',author='DCM 어워즈 미술관',invariant=1)
  doc.build(body,onFirstPage=page,onLaterPages=page)

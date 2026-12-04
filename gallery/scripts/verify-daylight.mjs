@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {dayDuration, daylightAt} from '../web/daylight.js';
+import {DAY_CYCLE_MINUTES, dayDuration, daylightAt} from '../web/daylight.js';
 import {canWalk, streetLamps} from '../web/layout.js';
 import {sampleLightField} from '../web/park-lights.js';
 import {makeWorld} from '../web/world.js';
 
 const hour = dayDuration/24;
 const sky = h => daylightAt(h*hour);
-assert.equal(dayDuration,720_000);
+assert.ok(DAY_CYCLE_MINUTES>0);
+assert.equal(dayDuration,DAY_CYCLE_MINUTES*60_000);
 for (const h of [0,4.8,6,8,12,17.8,19,23.999]) {
   assert.deepEqual(sky(h),daylightAt(h*hour+dayDuration));
   assert.ok(Math.abs(Math.hypot(...sky(h).sun)-1)<1e-12);
@@ -38,4 +39,4 @@ for (const [x,z] of streetLamps) {
 assert.equal(sampleLightField(world.lighting.field,-42,42),0);
 const sample=daylightAt(630_000);
 assert.deepEqual(sample,daylightAt(630_000+365*dayDuration));
-console.log('12-minute park clock, continuous twilight, opposing sky bodies, lamps, pools and indoor art passed.');
+console.log(DAY_CYCLE_MINUTES+'-minute park clock, continuous twilight, opposing sky bodies, lamps, pools and indoor art passed.');

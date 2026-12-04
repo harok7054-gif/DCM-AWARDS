@@ -1,11 +1,14 @@
+import {snowExchange,snowInsert} from './snow-tracks.js';
+import {cleanNickname,guestLabel} from '../web/nicknames.js';
+import {chatEnabledSQL} from './chat-policy.js';
 import {capacitySQL} from './capacity.js';
 import {canWalk, viewpoints, nearbySeats, isInPark, supportY, floorY, groundSeatOrigin} from '../web/layout.js';
 
 import {presenceStream} from './presence.js';
 
 const activeFor=65000, maxMessageAge=30*60*1000;
-const selectVisitors='SELECT slot,uid,x,z,height,yaw,direct,posture,seat,walking,wave,jump,seen,CASE WHEN token=? THEN posture_rev END AS ownRevision, '+capacitySQL+' AS roomCapacity FROM gallery_visitors WHERE seen>? ORDER BY slot';
-const publicMessages='SELECT id,uid,slot,sent,body FROM gallery_messages';
+const selectVisitors='SELECT slot,uid,nickname,x,z,height,yaw,direct,posture,seat,walking,wave,jump,seen,CASE WHEN token=? THEN posture_rev END AS ownRevision, '+capacitySQL+' AS roomCapacity, '+chatEnabledSQL+' AS chatEnabled FROM gallery_visitors WHERE seen>? ORDER BY slot';
+const publicMessages='SELECT id,uid,slot,nickname,sent,body FROM gallery_messages';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const failure=(error,status)=>json({error},status);
 const xy=p=>p&&isInPark(p.x,p.z);
@@ -41,21 +44,23 @@ export async function roomRequest(request,db){
   const now=Date.now(),cut=now-activeFor;
   const stmt=(sql,...args)=>db.prepare(sql).bind(...args);
   if(action==='join'){
+    const nickname=p.nickname===undefined?null:cleanNickname(p.nickname);
+    if(nickname==='')return failure('nickname',400);
     const uid=crypto.randomUUID(),token=crypto.randomUUID()+crypto.randomUUID();
     const spawn=viewpoints[p.place]&&Object.hasOwn(viewpoints,p.place)?viewpoints[p.place]:viewpoints.hall;
     // A batch is one transaction. Concurrent admissions cannot claim the same slot.
     const slots=`WITH RECURSIVE numbers(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM numbers WHERE n<${capacitySQL})
-      INSERT INTO gallery_visitors(slot,uid,token,seen,x,z,yaw,direct)
-      SELECT n,?,?,?,?,?,?,? FROM numbers WHERE NOT EXISTS(SELECT 1 FROM gallery_visitors WHERE slot=n) AND (SELECT COUNT(*) FROM gallery_visitors)<${capacitySQL}
+      INSERT INTO gallery_visitors(slot,uid,token,seen,x,z,yaw,direct,nickname)
+      SELECT n,?,?,?,?,?,?,?,? FROM numbers WHERE NOT EXISTS(SELECT 1 FROM gallery_visitors WHERE slot=n) AND (SELECT COUNT(*) FROM gallery_visitors)<${capacitySQL}
       ORDER BY n LIMIT 1 RETURNING slot`;
     const res=await db.batch([stmt('DELETE FROM gallery_visitors WHERE seen<=?',cut),
       stmt('DELETE FROM gallery_messages WHERE sent<?',now-maxMessageAge),
-      stmt(slots,uid,token,now,spawn.x,spawn.z,spawn.yaw,p.direct===true?1:0),
+      stmt(slots,uid,token,now,spawn.x,spawn.z,spawn.yaw,p.direct===true?1:0,nickname),
       stmt('DELETE FROM gallery_closed_sessions WHERE until_ms<=?',now),stmt('DELETE FROM gallery_signals WHERE created<?',now-45000),
-      stmt('SELECT '+capacitySQL+' AS capacity,(SELECT COUNT(*) FROM gallery_visitors) AS occupied')]);
-    const {capacity,occupied}=res.at(-1).results[0],slot=res[2].results[0]?.slot;
+      stmt('SELECT '+capacitySQL+' AS capacity,(SELECT COUNT(*) FROM gallery_visitors) AS occupied,'+chatEnabledSQL+' AS chatEnabled')]);
+    const {capacity,occupied,chatEnabled}=res.at(-1).results[0],slot=res[2].results[0]?.slot;
     if(!slot)return json({error:'full',capacity,occupied},409);
-    return json({slot,uid,token,now,capacity},201);
+    return json({slot,uid,token,now,capacity,nickname:guestLabel(nickname,slot),chatEnabled:!!chatEnabled},201);
   }
   const token=request.headers.get('X-Gallery-Token')||p.token;
   if(typeof token!=='string'||token.length!==72)return failure('expired',401);
@@ -63,6 +68,7 @@ export async function roomRequest(request,db){
     const closed=await stmt('SELECT 1 AS ok FROM gallery_closed_sessions WHERE token=? AND until_ms>?',token,now).first();
     return closed?failure('removed',403):failure('expired',401);
   }
+  if(action==='snow')return snowExchange(db,stmt,p,token,cut,now);
   if(action==='signal'){
     if(typeof p.to!=='string'||p.to.length!==36||!['offer','answer'].includes(p.kind)||typeof p.sdp!=='string'||p.sdp.length>13500||!p.sdp.includes('m=application'))return failure('invalid',400);
     const insert=stmt(`INSERT INTO gallery_signals(sender,recipient,created,kind,sdp)
@@ -75,23 +81,26 @@ export async function roomRequest(request,db){
     return out[1].results.length?json({ok:true}):failure('signal_unavailable',409);
   }
   if(action==='leave'){
-    const result=await db.batch([stmt('DELETE FROM gallery_signals WHERE sender=(SELECT uid FROM gallery_visitors WHERE token=?) OR recipient=(SELECT uid FROM gallery_visitors WHERE token=?)',token,token),
+    const snow=p.snow&&snowInsert(stmt,p.snow,token,cut,now);
+    const result=await db.batch([...(snow?[snow]:[]),stmt('DELETE FROM gallery_signals WHERE sender=(SELECT uid FROM gallery_visitors WHERE token=?) OR recipient=(SELECT uid FROM gallery_visitors WHERE token=?)',token,token),
       stmt('DELETE FROM gallery_visitors WHERE token=? AND seen>? RETURNING slot',token,cut)]);
-    return result[1].results.length?json({ok:true}):failure('expired',401);
+    return result.at(-1).results.length?json({ok:true}):failure('expired',401);
   }
   if(action==='chat'){
-    const self=await stmt('SELECT slot,uid,muted FROM gallery_visitors WHERE token=? AND seen>?',token,cut).first();
+    const self=await stmt('SELECT slot,uid,nickname,muted,'+chatEnabledSQL+' AS chatEnabled FROM gallery_visitors WHERE token=? AND seen>?',token,cut).first();
     if(!self)return expired();
+    if(!self.chatEnabled)return failure('chat_disabled',403);
     if(self.muted)return failure('muted',403);
     const body=typeof p.body==='string'?p.body.trim():'';
     if(!body||[...body].length>180||typeof p.nonce!=='string'||!/^[a-zA-Z0-9-]{8,64}$/.test(p.nonce))return failure('invalid',400);
-    const insert=stmt(`INSERT OR IGNORE INTO gallery_messages(uid,slot,nonce,sent,body)
-      SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gallery_visitors WHERE token=? AND seen>? AND muted=0)
+    const insert=stmt(`INSERT OR IGNORE INTO gallery_messages(uid,slot,nickname,nonce,sent,body)
+      SELECT ?,?,?,?,?,? WHERE ${chatEnabledSQL}=1 AND EXISTS(SELECT 1 FROM gallery_visitors WHERE token=? AND seen>? AND muted=0)
       AND NOT EXISTS(SELECT 1 FROM gallery_messages WHERE uid=? AND sent>?)`,
-      self.uid,self.slot,p.nonce,now,body,token,cut,self.uid,now-700);
-    const [,found]=await db.batch([insert,stmt(publicMessages+' WHERE uid=? AND nonce=?',self.uid,p.nonce),
+      self.uid,self.slot,guestLabel(self.nickname,self.slot),p.nonce,now,body,token,cut,self.uid,now-700);
+    const [,found,policy]=await db.batch([insert,stmt(publicMessages+' WHERE uid=? AND nonce=?',self.uid,p.nonce),stmt('SELECT '+chatEnabledSQL+' AS enabled'),
       stmt('UPDATE gallery_visitors SET seen=? WHERE token=?',now,token),
       stmt('DELETE FROM gallery_messages WHERE sent<? OR id <= (SELECT COALESCE(MAX(id),0)-160 FROM gallery_messages)',now-maxMessageAge)]);
+    if(!policy.results[0].enabled)return failure('chat_disabled',403);
     return found.results[0]?json({message:found.results[0],now}):failure('slow',429);
   }
   if(action==='sit'){
@@ -129,8 +138,8 @@ export async function roomRequest(request,db){
   // One D1 round trip handles posture, pose and the authoritative view of this room.
   // Clients with a healthy movement stream need only their own acknowledgement between roster refreshes.
   if(p.compact===true){
-    const rows=await db.batch([...updates,stmt('SELECT posture_rev AS revision,posture,seat,x,z,yaw FROM gallery_visitors WHERE token=? AND seen>?',token,cut)]);
-    const posture=rows.at(-1).results[0];return posture?json({posture,now,compact:true}):expired();
+    const rows=await db.batch([...updates,stmt('SELECT posture_rev AS revision,posture,seat,x,z,yaw,'+chatEnabledSQL+' AS chatEnabled FROM gallery_visitors WHERE token=? AND seen>?',token,cut)]);
+    const posture=rows.at(-1).results[0];return posture?json({posture,now,compact:true,chatEnabled:!!posture.chatEnabled}):expired();
   }
   const queries=[...updates,stmt(selectVisitors,token,cut),stmt(publicMessages+' WHERE id>? AND sent>? ORDER BY id DESC LIMIT 50',cursor,now-maxMessageAge)];
   const wants=p.wantSignals===true;
@@ -139,7 +148,7 @@ export async function roomRequest(request,db){
   const result=await db.batch(queries),visitors=result[updates.length].results,own=visitors.find(v=>v.ownRevision!=null);
   if(!own)return expired();
   const posture={revision:own.ownRevision,posture:own.posture,seat:own.seat,x:own.x,z:own.z,yaw:own.yaw};
-  const capacity=own.roomCapacity;
-  for(const visitor of visitors){delete visitor.ownRevision;delete visitor.roomCapacity;}
-  return json({peers:visitors,posture,capacity,messages:result[updates.length+1].results.reverse(),...(wants?{signals:result.at(-1).results}:{}),now});
+  const capacity=own.roomCapacity,chatEnabled=!!own.chatEnabled;
+  for(const visitor of visitors){delete visitor.ownRevision;delete visitor.roomCapacity;delete visitor.chatEnabled;}
+  return json({peers:visitors,posture,capacity,chatEnabled,messages:result[updates.length+1].results.reverse(),...(wants?{signals:result.at(-1).results}:{}),now});
 }

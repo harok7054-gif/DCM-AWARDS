@@ -1,18 +1,19 @@
-import {makeVenueEditor} from './venue-editor.js?rev=dcm8.3';
-import {makeReadingEditor} from './reading-editor.js?rev=dcm8.3';
-import {makeAwardAdmin} from './award-admin.js?rev=dcm8.3';
-import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm8.3';
-import {cleanContent,maxTracks} from './content-model.js?rev=dcm8.3';
+import {guestLabel} from './nicknames.js?rev=dcm9';
+import {makeVenueEditor} from './venue-editor.js?rev=dcm9';
+import {makeReadingEditor} from './reading-editor.js?rev=dcm9';
+import {makeAwardAdmin} from './award-admin.js?rev=dcm9';
+import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm9';
+import {cleanContent,maxTracks} from './content-model.js?rev=dcm9';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-if(!$('#branch-posts')){
+if(!$('#chat-policy')){
   const fresh=new URL(location.href);
-  if(fresh.searchParams.get('dcm_page')!=='dcm8.3'){
-    fresh.searchParams.set('dcm_page','dcm8.3');location.replace(fresh.href);
+  if(fresh.searchParams.get('dcm_page')!=='dcm9'){
+    fresh.searchParams.set('dcm_page','dcm9');location.replace(fresh.href);
   }
 } else {
 const status=msg=>{$('#operation').textContent=msg;};
 let content,posted,version=0,updated=0,catalog,history=[],workId,zoneId='west',tab='art',saving=false,uploading=0,peopleRequest=0;
-const note={conflict:'다른 창에서 먼저 게시했습니다. 현재 입력을 복사한 뒤 게시본 다시 읽기로 최신 내용을 확인하세요.',
+const note={nickname_pool:'추천 이름을 1~100개 입력하세요. 각 이름은 중복 없이 1~16자이며 보이는 글자가 필요합니다.',conflict:'다른 창에서 먼저 게시했습니다. 현재 입력을 복사한 뒤 게시본 다시 읽기로 최신 내용을 확인하세요.',
   login:'운영 아이디와 비밀번호를 입력하세요.',credentials:'아이디 또는 비밀번호를 확인하세요.',wait:'로그인 시도가 많습니다. 잠시 후 다시 시도하세요.',admin_setup:'서버에 운영 계정 설정이 필요합니다.',missing_audio:'음원을 찾을 수 없습니다. 파일을 다시 올려주세요.',audio_format:'재생 가능한 MP3, Ogg 또는 WAV 파일을 선택하세요.',invalid_content:'공개할 글의 제목·본문·날짜, 공연 음원 또는 유튜브 주소, 작품 제목과 대체 텍스트를 확인하세요.',
   missing_image:'이 사이트에서 찾을 수 없는 이미지가 있습니다. 원본을 다시 올려주세요.',image_format:'JPG, PNG 또는 WebP 이미지를 선택하세요.',
   too_large:'파일이 너무 큽니다.',gone:'이미 나간 접속입니다.',unavailable:'연결이 지연되고 있습니다. 다시 시도해 주세요.'};
@@ -38,6 +39,26 @@ const venueEditor=makeVenueEditor({edition:()=>content,changed:flags,ask,newId:m
   try{const r=await api('/api/admin/audio','POST',file);status('공연 음원을 준비했습니다. 변경 게시를 눌러 주세요.');return r;}
   catch(e){sayError(e);return null;}finally{uploading--;flags();}
 }});
+let chatPolicy;
+const chatPolicyButton=$('#chat-policy');
+function displayPolicy(policy){
+  chatPolicy=policy;chatPolicyButton.disabled=false;
+  chatPolicyButton.textContent=policy.enabled?'전체 채팅 끄기':'전체 채팅 켜기';
+  $('#chat-policy-state').textContent=policy.enabled?'모든 관람객이 대화할 수 있습니다.':'전시장 전체의 새 메시지 전송이 중지되었습니다.';
+}
+async function loadPolicy(){
+  chatPolicyButton.disabled=true;
+  try{displayPolicy(await api('/api/admin/chat-policy'));}catch(e){sayError(e);}
+}
+chatPolicyButton.onclick=async()=>{
+  if(!chatPolicy||chatPolicyButton.disabled)return;
+  chatPolicyButton.disabled=true;
+  try{displayPolicy(await api('/api/admin/chat-policy','PUT',{enabled:!chatPolicy.enabled,revision:chatPolicy.revision}));}
+  catch(e){sayError(e);await loadPolicy();}
+};
+$('#nickname-pool').oninput=e=>{
+  content.nicknames=e.target.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);flags();
+};
 let capacityRevision=null;
 async function loadCapacity(){
   try{const c=await api('/api/admin/capacity');capacityRevision=c.revision;$('#room-capacity').value=c.capacity;}
@@ -79,7 +100,7 @@ function drawZone(){
   $('#garden-file').value='';$('#zone-image-row').hidden=!z.image;if(z.image)$('#preview-zone').src=z.image;else $('#preview-zone').removeAttribute('src');
 }
 function drawHistory(){
-  const map={capacity:'전시장 정원 변경',award_draft:'투표 초안 저장',award_open:'투표 개시',award_close:'투표 마감',award_publish:'수상 발표',tickets:'투표권 발급',revoke:'미사용 투표권 중지',content:'전시·공원 게시',mute:'채팅 일시 정지',unmute:'채팅 재개',end:'접속 종료'};
+  const map={room_chat:'전체 채팅',capacity:'전시장 정원 변경',award_draft:'투표 초안 저장',award_open:'투표 개시',award_close:'투표 마감',award_publish:'수상 발표',tickets:'투표권 발급',revoke:'미사용 투표권 중지',content:'전시·공원 게시',mute:'채팅 일시 정지',unmute:'채팅 재개',end:'접속 종료'};
   const list=$('#history');list.replaceChildren();for(const h of history){const li=document.createElement('li'),t=document.createElement('span');t.className='action-time';t.textContent=when(h.happened);li.append(t,document.createTextNode((map[h.action]||h.action)+' · '+h.detail));list.append(li);}
   if(!history.length){const li=document.createElement('li');li.textContent='아직 변경 이력이 없습니다.';list.append(li);}
 }
@@ -98,7 +119,7 @@ async function load(resume=false){
     }
     posted=cleanContent(snap.content,catalog);content=structuredClone(posted);version=snap.version;updated=snap.updated;history=snap.history;
     if(!content.works.some(w=>w.id===workId))workId=content.works[0]?.id;
-    $('#gate').hidden=true;$('#desk').hidden=false;drawWork();drawZone();drawMusic();readingEditor.draw();venueEditor.draw();drawHistory();flags();
+    $('#gate').hidden=true;$('#desk').hidden=false;drawWork();drawZone();drawMusic();readingEditor.draw();venueEditor.draw();$('#nickname-pool').value=content.nicknames.join('\n');drawHistory();flags();
     const wanted=location.hash.slice(1);const target=all('[data-tab]').find(b=>b.dataset.tab===(wanted||tab));target?.click();
   }catch(e){
     showGate(e.message);
@@ -122,7 +143,7 @@ for(const b of all('[data-tab]'))b.onclick=()=>{
   $('.publish').hidden=['awards','visitors'].includes(tab);
   if(tab!=='concert')$('#concert-preview').pause();
   if(tab!=='music')for(const a of all('#tracks audio'))a.pause();
-  if(tab==='visitors'){void drawPeople();void loadCapacity();}
+  if(tab==='visitors'){void drawPeople();void loadCapacity();void loadPolicy();}
   if(tab==='awards')awardManager.show();
   if(tab==='backup')void refreshHistory();
 };
@@ -167,7 +188,7 @@ $('#save').onclick=async()=>{
   const initial=JSON.stringify(content);saving=true;flags();
   try{const r=await api('/api/admin/content','PUT',{version,content:draft});posted=draft;version=r.version;updated=r.updated;
     if(JSON.stringify(content)===initial){content=structuredClone(posted);drawWork();drawZone();drawMusic();readingEditor.draw();venueEditor.draw();}
-    status('게시했습니다. 공연 음악과 지부 소식은 열린 관람 화면에도 반영됩니다.');void refreshHistory();
+    status(tab==='nicknames'?'추천 이름을 게시했습니다. 다음 랜덤 닉네임 선택부터 적용됩니다.':'변경 사항을 게시했습니다.');void refreshHistory();
   }catch(e){sayError(e);}finally{saving=false;flags();}
 };
 $('#reload-state').onclick=async()=>{if(saving||uploading)return;if(dirty()&&!await ask('게시본을 다시 읽을까요?','현재 창의 미게시 변경은 지워집니다.'))return;await load();status('최신 게시본을 읽었습니다.');};
@@ -179,8 +200,8 @@ async function drawPeople(){
     if(!r.visitors.length){list.textContent='현재 전시장에 접속한 관람객이 없습니다.';return;}
     for(const p of r.visitors){
       const row=document.createElement('div'),who=document.createElement('div'),small=document.createElement('small'),actions=document.createElement('div');
-      row.className='person';actions.className='actions';const name='관람객 '+String(p.slot).padStart(2,'0');who.textContent=name;
-      small.textContent=p.place+' · '+(p.muted?'채팅 정지':'채팅 가능');who.append(small);
+      row.className='person';actions.className='actions';const name=guestLabel(p.nickname,p.slot);who.textContent=name;
+      small.textContent='접속 '+p.slot+' · '+p.place+' · '+(p.muted?'개별 채팅 정지':'개별 채팅 허용');who.append(small);
       async function moderate(action){
         if(action==='end'&&!await ask(name+'의 접속을 종료할까요?','이 방문객은 공유 전시장에서 나갑니다. 새로 입장할 수 있습니다.'))return;
         try{await api('/api/admin/visitors/'+p.uid,'POST',{action});status(name+'에게 적용했습니다.');await drawPeople();}catch(e){sayError(e);await drawPeople();}

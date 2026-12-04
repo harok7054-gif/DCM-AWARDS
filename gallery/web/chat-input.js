@@ -20,6 +20,7 @@ export function bindChatInput({form,input,send,error,recovery,retry,discard}, co
       if (pending!==message) return;
       sending=false;
       const reason=failure.message==='slow'?'잠시 뒤에 다시 보내 주세요.':
+        failure.message==='chat_disabled'?'운영자가 전체 채팅을 잠시 껐습니다.':
         failure.message==='muted'?'운영자가 이 접속의 채팅을 일시 정지했습니다.':'전송을 확인하지 못했습니다.';
       error.textContent='“'+message.body+'” '+reason;
       recovery.hidden=false;

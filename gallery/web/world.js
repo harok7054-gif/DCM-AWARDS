@@ -1,8 +1,8 @@
-import {exhibitPosition} from './placements.js?rev=dcm8.3';
-import {scalePlan,inside,benches,ballotBox} from './layout.js?rev=dcm8.3';
-import {buildParkLights} from './park-lights.js?rev=dcm8.3';
-import {buildPark} from './park.js?rev=dcm8.3';
-export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm8.3';
+import {exhibitPosition} from './placements.js?rev=dcm9';
+import {scalePlan,inside,benches,ballotBox,eastWindow} from './layout.js?rev=dcm9';
+import {buildParkLights} from './park-lights.js?rev=dcm9';
+import {buildPark} from './park.js?rev=dcm9';
+export {bounds,viewpoints,canWalk,inside} from './layout.js?rev=dcm9';
 // Coordinates are in metres. +z is the snowfield in front of the pavilion.
 export const X = [1,0,0], Y = [0,1,0], Z = [0,0,1];
 const NX = [-1,0,0], NZ = [0,0,-1];
@@ -85,13 +85,15 @@ export function makeWorld(works,garden={}) {
   panel([-xw,h/2,0],Z,Y,12.4,h,'charcoal',white,[4,1]);
   panel([-xw+.16,h/2,0],NZ,Y,12.08,h,'innerwall');
   // Real opening on the eastern wall with four recessed reveals.
-  const sideSections=[[-6.2,3.65,0,h],[5.48,6.2,0,h],[3.65,5.48,0,1.03],[3.65,5.48,3.16,h]];
+  const near=eastWindow.nearZ/scalePlan,far=eastWindow.farZ/scalePlan;
+  const sill=eastWindow.sill-.0275,lintel=eastWindow.lintel+.0275;
+  const sideSections=[[-6.2,near,0,h],[far,6.2,0,h],[near,far,0,sill],[near,far,lintel,h]];
   for(const [a,b,lo,hi] of sideSections){
     panel([xw,(lo+hi)/2,(a+b)/2],NZ,Y,b-a,hi-lo,'charcoal',white,[Math.max(.1,(b-a)/2.9),1]);
     panel([xw-.16,(lo+hi)/2,(a+b)/2],Z,Y,b-a,hi-lo,'sidewall');
   }
-  for(const z of [3.65,5.48])box([8.51,2.1,z],.25,2.18,.07,'plain','655b4e');
-  for(const y of [1.035,3.16])box([8.51,y,4.565],.29,.055,1.88,'oak','e4d0a1');
+  for(const z of [near,far])box([8.51,(sill+lintel)/2,z],.25,lintel-sill,.07,'plain','655b4e');
+  for(const y of [sill,lintel])box([8.51,y,(near+far)/2],.29,.055,far-near+.05,'oak','e4d0a1');
   panel([0,.041,0],X,NZ,17.15,12.28,'floor');
   panel([0,4.165,0],X,Z,17.15,12.28,'oak',[.94,.86,.75],[5,3]);
   // Entry jambs, warm recessed reveals and a thin bronze cross beside the door.

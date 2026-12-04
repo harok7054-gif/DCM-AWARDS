@@ -1,6 +1,7 @@
-import {cleanVenueSettings,publicVenueSettings} from './venue-settings.js?rev=dcm8.3';
-import {gardenPlaces} from './layout.js?rev=dcm8.3';
-import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm8.3';
+import {starterNicknames,nicknamePool} from './nicknames.js?rev=dcm9';
+import {cleanVenueSettings,publicVenueSettings} from './venue-settings.js?rev=dcm9';
+import {gardenPlaces} from './layout.js?rev=dcm9';
+import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm9';
 export const mediaURL=/^\/api\/media\/[a-f0-9]{64}$/;
 export const audioURL=/^\/api\/audio\/[a-f0-9]{64}\.(mp3|ogg|wav)$/;
 export const maxTracks=24;
@@ -58,10 +59,10 @@ export function cleanContent(input,catalog){
     return {id:unique(r.id,readingIds),title:field(r,'title',80,true),reference:field(r,'reference',100),kind:r.kind,
       body:field(r,'body',1600,published),reflection:field(r,'reflection',320),published};
   });
-  return {...cleanVenueSettings(input,audioURL),works,readings,garden:{lights:flag(input.garden.lights),planting:flag(input.garden.planting),zones},
+  return {...cleanVenueSettings(input,audioURL),nicknames:nicknamePool(input.nicknames===undefined?starterNicknames:input.nicknames),works,readings,garden:{lights:flag(input.garden.lights),planting:flag(input.garden.planting),zones},
     music:{enabled:flag(m.enabled),volume:m.volume,repeat:flag(m.repeat),tracks}};
 }
 export function exhibitForVisitors(record){
   const zones=Object.fromEntries(Object.entries(record.garden.zones).map(([id,z])=>[id,z.published?z:{name:z.name,decor:z.decor,published:false,headline:'',text:'',image:''}]));
-  return {...publicVenueSettings(record),works:record.works,readings:record.readings.filter(r=>r.published),garden:{...record.garden,zones},music:{...record.music,tracks:record.music.enabled?record.music.tracks:[]}};
+  return {...publicVenueSettings(record),nicknames:record.nicknames,works:record.works,readings:record.readings.filter(r=>r.published),garden:{...record.garden,zones},music:{...record.music,tracks:record.music.enabled?record.music.tracks:[]}};
 }

@@ -1,6 +1,6 @@
-// A park day spans exactly twelve real minutes. Seconds since the common epoch keep
-// the sky in phase across visits, independently of the animation frame rate.
-export const dayDuration = 12 * 60 * 1000;
+// Real minutes for one full 24-hour park day. All sky and lamp timing derives from this value.
+export const DAY_CYCLE_MINUTES = 24;
+export const dayDuration = DAY_CYCLE_MINUTES * 60_000;
 const tau = 2 * Math.PI;
 const colors = [
   // Park hour, upper sky, middle sky, horizon, distance haze, outdoor surface light.

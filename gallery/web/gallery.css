@@ -114,3 +114,24 @@
 #chat-error{overflow-wrap:anywhere}
 #chat-recovery{display:flex;gap:8px;padding:0 14px 12px}
 #chat-recovery button{min-height:44px;padding:5px 12px;border:1px solid #acb5a5;border-radius:4px;color:#354e3e}
+
+.footer-links>a.operator-link{border:0;background:transparent;box-shadow:none;text-decoration:underline;text-underline-offset:.22em}
+.footer-links>a.operator-link:is(:hover,:focus-visible){background:transparent;color:#774830}
+#name-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.avatar-name{position:absolute;transform:translate(-50%,-100%);max-width:15em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:1em;padding:.18em .63em;font:600 .8rem/1.35 var(--sans);color:#fffaf0;background:#26392ee8;box-shadow:0 1px 4px #13261b43}
+#speech-layer .speech-group{margin-top:-1.65rem}
+#nickname-dialog{width:min(26.5rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:0;border:1px solid #e2e2d9;border-radius:16px;background:#f9f9f5;color:#25362e;box-shadow:0 24px 80px #11261f55;overflow:auto}
+#nickname-dialog::backdrop{background:rgba(19,35,33,.54);backdrop-filter:blur(3px)}
+.nickname-scene{height:clamp(70px,18vh,142px);position:relative;background:#c7d2cf url(assets/exterior.webp) center 59%/cover}
+.nickname-browse{position:absolute;right:12px;top:12px;padding:8px 12px;color:#25362e;background:#fffffff0;border-radius:20px;font-size:.875rem}
+#nickname-dialog form{padding:clamp(18px,4vw,30px)}
+#nickname-dialog h2{font:700 clamp(1.55rem,4.8vw,2rem)/1.23 var(--serif);letter-spacing:-.045em;margin:0 0 .6rem}
+#nickname-hint{font-size:.96rem;line-height:1.55;color:#536058;margin:0 0 1.35rem}
+#nickname-dialog label{display:block;font-weight:650;font-size:.92rem;margin-bottom:.42rem}
+.nickname-row{display:flex;gap:.5rem}
+.nickname-row input,.nickname-row button{font:inherit;border:1px solid #adb8ad;border-radius:6px;min-height:46px}
+.nickname-row input{background:white;flex:1;min-width:0;padding:0 .8rem}
+.nickname-row button{white-space:nowrap;background:#eaf0e6;color:#354738;padding:0 .65rem;font-size:.9rem}
+#nickname-dialog .btn-primary{width:100%;justify-content:center;min-height:46px;background:#3d5847;border:1px solid #3d5847;border-radius:6px;color:white}
+#nickname-error{margin:.45rem 0 .9rem;color:#923f2d;font-size:.875rem}
+@media(max-height:480px){.nickname-scene{height:52px}#nickname-dialog form{padding:15px 20px}#nickname-hint{margin-bottom:.5rem}}

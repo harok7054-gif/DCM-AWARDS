@@ -1,13 +1,14 @@
-import {bindChatInput} from './chat-input.js?rev=dcm8.3';
-import {makePresenceFeed} from './presence.js?rev=dcm8.3';
-import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm8.3';
+import {inside} from './layout.js?rev=dcm9';
+import {guestLabel} from './nicknames.js?rev=dcm9';
+import {bindChatInput} from './chat-input.js?rev=dcm9';
+import {makePresenceFeed} from './presence.js?rev=dcm9';
+import {makePeerLinks,motionSample,pollWait} from './peer-link.js?rev=dcm9';
 const $=s=>document.querySelector(s);
-const seatNumber=n=>String(n).padStart(2,'0');
-const guestName=n=>'관람객 '+seatNumber(n);
 const localTime=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
-export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,resetInput,focus}){
+export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,resetInput,focus,chatPaused,snow}){
   const dialog=$('#chat-dialog'),log=$('#chat-log'),input=$('#chat-input'),form=$('#chat-form'),send=$('#chat-send');
   let epoch=0,timer=0,running=false,credentials=null,busy=false,mode='off',place='hall',lastPose='',after=0,unread=0;
+  let nickname='',chatEnabled=true;
   let suspended=false,serverEpochOffset=null;
   function syncWorldTime(serverMs,sent,received){
     if(!Number.isFinite(serverMs)||received-sent>2000)return;
@@ -20,8 +21,11 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   let motionUntil=0,signalCursor=0,serverRTT=0,lastContact=0,lastHeartbeat=0,flagDirect=null,closed=false;
   let wave=0,jump=0,peerMap=new Map(),messages=new Map();
   const roomState=$('#room-state'),chatState=$('#chat-state'),badge=$('#chat-badge');
-  const composer=bindChatInput({form,input,send,error:$('#chat-error'),recovery:$('#chat-recovery'),retry:$('#chat-retry'),discard:$('#chat-discard')},()=>mode==='live',async message=>{
-    const generation=epoch,data=await api('chat',message);
+  const composer=bindChatInput({form,input,send,error:$('#chat-error'),recovery:$('#chat-recovery'),retry:$('#chat-retry'),discard:$('#chat-discard')},()=>mode==='live'&&chatEnabled,async message=>{
+    const generation=epoch;
+    let data;
+    try{data=await api('chat',message);}
+    catch(e){if(e.message==='chat_disabled'&&generation===epoch){setChat(false);setMode(mode,peerMap.size+1);}throw e;}
     if(epoch!==generation)return;
     addMessages([data.message],true,false,data.now??data.message.sent);
     fast.chat(data.message.id);log.scrollTop=log.scrollHeight;poke();
@@ -34,9 +38,9 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     peerMap.set(id,motionSample(sample,old,t,true));changed();
   }});
   function serverPeer(p,old,t,clock){
-    if(old?.fastAt&&t-old.fastAt<1250)return old;
+    if(old?.fastAt&&t-old.fastAt<1250)return old.nickname===p.nickname?old:{...old,nickname:p.nickname};
     if(old&&p.seen<old.seen)return old;
-    const diff=!old||old.x!==p.x||old.z!==p.z||old.height!==p.height||old.yaw!==p.yaw||old.posture!==p.posture||old.wave!==p.wave||old.jump!==p.jump||old.walking!==p.walking||old.fastAt;
+    const diff=!old||p.nickname!==old.nickname||old.x!==p.x||old.z!==p.z||old.height!==p.height||old.yaw!==p.yaw||old.posture!==p.posture||old.wave!==p.wave||old.jump!==p.jump||old.walking!==p.walking||old.fastAt;
     if(!diff)return old;
     changed();return motionSample({...p,fastAt:0,waveEnd:p.wave?t+1300-(clock-p.wave):0,jumpStart:p.jump?t-(clock-p.jump):0},old,t,false);
   }
@@ -49,16 +53,40 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     const removed=data.full?[...peerMap.keys()].filter(id=>!touched.has(id)):data.gone;
     for(const id of removed)if(peerMap.delete(id))changed();
   },()=>after);
+  let wasInHall=null,snowCenter=null,snowCursor=0,nextSnow=0,snowBusy=false;
+  const worldTime=()=>serverEpochOffset===null?Date.now():performance.now()+serverEpochOffset;
+  async function exchangeSnow(t){
+    if(!snow||!running||mode!=='live'||!credentials||snowBusy||t<nextSnow||document.hidden)return;
+    const generation=epoch,owner=credentials.uid,{x,z}=readPose();
+    if(!snowCenter||Math.hypot(x-snowCenter.x,z-snowCenter.z)>7){snowCenter={x,z};snowCursor=0;}
+    const packet=snow.packet(worldTime());snowBusy=true;nextSnow=t+(packet?1600:inside(x,z)?10000:peerMap.size?2000:4000);
+    try{
+      const data=await api('snow',{...snowCenter,after:snowCursor,packet});
+      if(generation!==epoch||credentials?.uid!==owner)return;
+      if(packet)snow.ack(packet.sequence);
+      for(const step of data.steps)snow.sample(step);
+      snowCursor=data.after;if(data.more)nextSnow=performance.now()+100;
+      if(data.steps.length)changed();
+    }catch{nextSnow=performance.now()+2200;}
+    finally{if(generation===epoch)snowBusy=false;}
+  }
   function telemetry(){
     const out=$('#net-metrics');if(!out)return;
     const count=fast.count(),rtt=fast.latency();
     out.textContent=!running?'전시장 입장 후 표시됩니다.':'직접 연결 '+count+'명'+(!count&&fast.enabled()&&fast.reason()?' ('+fast.reason()+')':'')+(feed.active?' · 서버 스트림':'')+(rtt==null?'':' · 직접 왕복 '+rtt+'ms')+(serverRTT?' · 서버 왕복 '+serverRTT+'ms':'');
     out.dataset.direct=String(count);
   }
+  function setChat(enabled){
+    if(typeof enabled!=='boolean'||enabled===chatEnabled)return;
+    chatEnabled=enabled;input.disabled=!enabled;
+    const toggle=$('[data-gesture="chat"]'),label=toggle?.querySelector?.('b');
+    if(label){label.textContent=enabled?'대화':'대화 중지';toggle.title=enabled?'전시장 대화 (T)':'전체 채팅 중지 · 기존 대화 보기 (T)';}
+    if(!enabled){unread=0;badge.hidden=true;chatPaused?.();}
+  }
   function setMode(value,count){
-    mode=value;const name=credentials?guestName(credentials.slot):'';
+    mode=value;const name=credentials?guestLabel(credentials.nickname||nickname,credentials.slot):nickname;
     roomState.textContent=value==='live'?'나 포함 '+count+' / '+capacity:value==='full'?waitCount+' / '+capacity+' · 대기 중':value==='joining'?'공유 공간 연결 중':value==='retry'?'재연결 중':value==='removed'?'운영자가 접속을 종료했습니다':'개인 관람';
-    chatState.textContent=value==='live'?name+' · 나를 포함해 '+count+'명 관람 중':value==='full'?waitCount+'명이 관람 중입니다. 빈자리가 생기면 연결합니다.':value==='joining'?'전시장에 연결하고 있습니다.':'대화 연결을 기다리고 있습니다.';
+    chatState.textContent=value==='live'&&!chatEnabled?'운영자가 전체 채팅을 잠시 껐습니다. 기존 대화는 읽을 수 있습니다.':value==='live'?name+' · 나를 포함해 '+count+'명 관람 중':value==='full'?waitCount+'명이 관람 중입니다. 빈자리가 생기면 연결합니다.':value==='joining'?'전시장에 연결하고 있습니다.':'대화 연결을 기다리고 있습니다.';
     telemetry();composer.refresh();
   }
   async function api(name,payload={},token=credentials?.token){
@@ -73,7 +101,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     for(const m of messages.values()){
       const el=document.createElement('article'),head=document.createElement('div'),who=document.createElement('b'),time=document.createElement('time'),body=document.createElement('p');
       const mine=m.uid===credentials?.uid;el.className=mine?'chat-row mine':'chat-row';
-      who.textContent=guestName(m.slot)+(mine?' · 나':'');time.textContent=localTime.format(m.sent);time.dateTime=new Date(m.sent).toISOString();
+      who.textContent=guestLabel(m.nickname,m.slot)+(mine?' · 나':'');time.textContent=localTime.format(m.sent);time.dateTime=new Date(m.sent).toISOString();
       body.textContent=m.body;head.append(who,time);el.append(head,body);log.append(el);
     }
     if(atEnd||!dialog.open)log.scrollTop=log.scrollHeight;
@@ -81,8 +109,8 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   function addMessages(list,initial=false,advance=true,serverNow=Date.now()){
     let dirty=false;for(const m of list){
       if(advance)after=Math.max(after,m.id);
-      if(messages.has(m.id))continue;messages.set(m.id,m);dirty=true;spoken?.(m,serverNow);
-      if(!initial&&!dialog.open&&m.uid!==credentials?.uid)unread++;
+      if(messages.has(m.id))continue;messages.set(m.id,m);dirty=true;if(chatEnabled)spoken?.(m,serverNow);
+      if(chatEnabled&&!initial&&!dialog.open&&m.uid!==credentials?.uid)unread++;
     }
     if(dirty){messages=new Map([...messages].sort((a,b)=>a[0]-b[0]).slice(-50));displayMessages();}
     badge.hidden=!unread;badge.textContent=String(Math.min(99,unread));
@@ -92,10 +120,10 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
     if(busy||!running||closed||suspended||document.hidden)return;busy=true;const generation=epoch,start=performance.now();
     try{
       if(!credentials){
-        const reply=await api('join',{place,direct:fast.enabled()},null);
+        const reply=await api('join',{place,nickname:nickname||undefined,direct:fast.enabled()},null);
         if(generation!==epoch){void api('leave',{},reply.token).catch(()=>{});return;}
         syncWorldTime(reply.now,start,performance.now());
-        credentials=reply;capacity=reply.capacity||capacity;lastRoster=0;lastPose='';ackRevision=0;flagDirect=fast.enabled();signalCursor=0;lastHeartbeat=0;
+        credentials=reply;setChat(reply.chatEnabled);capacity=reply.capacity||capacity;lastRoster=0;lastPose='';ackRevision=0;flagDirect=fast.enabled();signalCursor=0;lastHeartbeat=0;
         if(desiredPosture?.kind==='stand'){desiredPosture=null;postureRevision=0;}
         admitted(reply.slot);changed();
         if(document.hidden||suspended)return;
@@ -109,7 +137,7 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
       const data=await api('sync',{after,postureRevision,heartbeat,compact,wantSignals:enabled&&!compact,afterSignal:signalCursor,...(flagDirect!==enabled?{direct:enabled}:{}),...(intent?{postureChange:intent}:{}),
         ...(sendPose?{pose:{...pose,wave:Boolean(wave),jump:Boolean(jump)}}:{})});
       if(generation!==epoch||suspended||document.hidden)return;
-      syncWorldTime(data.now,sent,performance.now());
+      syncWorldTime(data.now,sent,performance.now());setChat(data.chatEnabled);
       serverRTT=Math.round(performance.now()-sent);lastContact=performance.now();flagDirect=enabled;if(sendPose||heartbeat)lastHeartbeat=lastContact;
       if(sendPose){lastPose=signature;if(wave===currentWave)wave=0;if(jump===currentJump)jump=0;}
       if(intent&&intent===desiredPosture&&data.posture?.revision===intent.revision){
@@ -145,13 +173,13 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   function poke(){if(!running||closed||suspended||document.hidden)return;if(busy)wake=true;else schedule(0);}
   function open(){
     if(!running||dialog.open)return;resetInput();dialog.showModal();unread=0;badge.hidden=true;
-    displayMessages();log.scrollTop=log.scrollHeight;input.focus({preventScroll:true});
+    displayMessages();log.scrollTop=log.scrollHeight;if(!input.disabled)input.focus({preventScroll:true});
   }
   function stop(){
-    const old=credentials;epoch++;running=false;busy=false;clearTimeout(timer);credentials=null;
+    const old=credentials,finalSnow=snow?.finalPacket();snowCenter=null;snowCursor=nextSnow=0;snowBusy=false;epoch++;running=false;busy=false;clearTimeout(timer);credentials=null;
     fast.reset();feed.stop();latestFeed=lastPacket=lastRoster=motionUntil=0;closed=false;signalCursor=lastContact=lastHeartbeat=serverRTT=0;flagDirect=null;peerMap.clear();desiredPosture=null;postureRevision=ackRevision=0;wake=false;wave=jump=0;lastPose='';after=unread=0;messages.clear();composer.reset();
     if(dialog.open)dialog.close();badge.hidden=true;setMode('off',0);
-    if(old){const url='/api/room/leave',data=JSON.stringify({token:old.token});
+    if(old){const url='/api/room/leave',data=JSON.stringify({token:old.token,...(finalSnow?{snow:finalSnow}:{})});
       if(!navigator.sendBeacon?.(url,new Blob([data],{type:'application/json'})))fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:data,keepalive:true}).catch(()=>{});
     }
   }
@@ -175,9 +203,15 @@ export function makeRoom({readPose,readDirect,changed,admitted,seated,spoken,res
   window.addEventListener('pageshow',e=>{
     if(e.persisted){suspended=false;lastRoster=0;lastPose='';poke();}
   });
-  return {start(where){if(running)return;place=where;running=true;epoch++;displayMessages();setMode('joining',0);schedule(0);},stop,open,
-    worldTime:()=>serverEpochOffset===null?Date.now():performance.now()+serverEpochOffset,
-    tick:t=>fast.tick(t),moving(t){const start=t>motionUntil;motionUntil=t+320;if(start)poke();},peers:()=>[...peerMap.values()],slot:()=>credentials?.slot||1,uid:()=>credentials?.uid,
+  return {start(where,name=''){if(running)return;nickname=name;setChat(true);place=where;running=true;epoch++;displayMessages();setMode('joining',0);schedule(0);},stop,open,
+    name:()=>guestLabel(credentials?.nickname||nickname,credentials?.slot||1),
+    worldTime,
+    tick(t){
+      fast.tick(t);
+      if(!snow)return;
+      if(t>=nextSnow&&!snowBusy)void exchangeSnow(t);
+    },moving(t){if(snow){const p=readPose(),indoors=inside(p.x,p.z);if(wasInHall!==indoors){nextSnow=0;wasInHall=indoors;}}
+      const start=t>motionUntil;motionUntil=t+320;if(start)poke();},peers:()=>[...peerMap.values()],slot:()=>credentials?.slot||1,uid:()=>credentials?.uid,
     signal(what){if(what==='wave')wave++;if(what==='jump')jump++;poke();},
     setPosture(kind,origin){desiredPosture={...origin,kind,revision:++postureRevision};poke();}
   };

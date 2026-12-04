@@ -1,8 +1,12 @@
-import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm8.3';
+import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm9';
 // Horizontal dimensions and positions are in metres. Positive z points into the park.
 export const scalePlan = Math.sqrt(1.5);
 const halfWidth = 8.6 * scalePlan, halfDepth = 6.2 * scalePlan;
 export const bounds = {left:-halfWidth, right:halfWidth, back:-halfDepth, front:halfDepth, door:2.25*scalePlan};
+// z is scaled with the floor plan. The sill and the underside of the lintel are world heights.
+export const eastWindow={nearZ:3.65*scalePlan,farZ:5.48*scalePlan,sill:.66,lintel:3.13};
+export const avatarHeight=1.54;
+function inWindowWidth(z,r){return z>eastWindow.nearZ+.045+r&&z<eastWindow.farZ-.045-r;}
 export const placeLabels={hall:'DCM 어워즈 홀',gazebo:'감람나무 망대',creek:'언약의 다리',river:'말씀의 강물',outside:'대학선교의 뜰',loop:'망대여정이정표의 둘레길',upt:'UPT 공연장',districts:'9지부의 뜰'};
 export const ballotBox={x:0,z:0,halfX:.53,halfZ:.43};
 export const keeper={x:-17.65,z:11.25,y:.16,yaw:1.19,name:'망대를 지키는 파수꾼'};
@@ -48,9 +52,11 @@ export const creekHalf=x=>1.66+.25*Math.cos(x*.19);
 export const bridge={x:0,half:1.57,start:12.8,end:20.55};
 export function inside(x,z){return Math.abs(x)<halfWidth-.10 && Math.abs(z)<halfDepth-.10;}
 function hits(x,z,x0,x1,z0,z1,r){return x>x0-r&&x<x1+r&&z>z0-r&&z<z1+r;}
-export function architecturalClear(x,z,r=.24){
+export function architecturalClear(x,z,r=.24,bottom=-Infinity,top=bottom){
   const w=halfWidth,h=halfDepth,d=bounds.door,wall=.23;
-  if(hits(x,z,-w,w,-h,-h+wall,r)||hits(x,z,-w,-w+wall,-h,h,r)||hits(x,z,w-wall,w,-h,h,r)||
+  if(hits(x,z,w-wall,w,-h,h,r) &&
+     !(inWindowWidth(z,r)&&bottom>=eastWindow.sill-.009&&top<=eastWindow.lintel))return false;
+  if(hits(x,z,-w,w,-h,-h+wall,r)||hits(x,z,-w,-w+wall,-h,h,r)||
      hits(x,z,-w,-d,h-wall,h,r)||hits(x,z,d,w,h-wall,h,r))return false;
   return true;
 }
@@ -84,9 +90,11 @@ export function benchAt(x,z,radius=0){
   return seatSurfaces.find(b=>b.concert?Math.hypot(x-b.x,z-b.z)<b.width/2+radius:hits(x,z,b.x-b.width/2,b.x+b.width/2,b.z-b.depth/2,b.z+b.depth/2,radius));
 }
 export const benchHeight=b=>b.id==='gazebo'?b.seat+.16:b.seat;
-export function supportY(x,z){const b=benchAt(x,z,.165);return b?benchHeight(b):floorY(x,z);}
+export function supportY(x,z){
+  if(x>halfWidth-.23-.24&&x<halfWidth+.24&&inWindowWidth(z,.24))return eastWindow.sill;
+  const b=benchAt(x,z,.165);return b?benchHeight(b):floorY(x,z);}
 export function canWalk(x,z,footY=-Infinity){
-  if(!isInPark(x,z)||!architecturalClear(x,z)||onUptPlatform(x,z,.16))return false;
+  if(!isInPark(x,z)||!architecturalClear(x,z,.24,footY,footY+avatarHeight)||onUptPlatform(x,z,.16))return false;
   if(Math.abs(x-ballotBox.x)<ballotBox.halfX+.18&&Math.abs(z-ballotBox.z)<ballotBox.halfZ+.18)return false;
   if(Math.hypot(x-keeper.x,z-keeper.z)<.41)return false;
   if(streetLamps.some(([px,pz])=>Math.abs(x-px)<.30&&Math.abs(z-pz)<.30))return false;
