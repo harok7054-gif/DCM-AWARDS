@@ -1,4 +1,4 @@
-import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm9';
+import {concertChairs,uptStage,atConcert,onUptPlatform,onDistrictCourt,districtCourt} from './venue-layout.js?rev=dcm91';
 // Horizontal dimensions and positions are in metres. Positive z points into the park.
 export const scalePlan = Math.sqrt(1.5);
 const halfWidth = 8.6 * scalePlan, halfDepth = 6.2 * scalePlan;
@@ -75,11 +75,16 @@ export function trailPoints(){
   return pts;
 }
 // Poles sit on the shoulders, away from the bridge deck and outdoor exhibit sightlines.
+// The south-east corner incorporates the existing entrance lantern.
+export const districtLamps=[-1,1].flatMap(end=>[-1,1].map(side=>[
+  districtCourt.x+side*(districtCourt.width/2-.33),
+  districtCourt.z+end*(districtCourt.depth/2+1)
+]));
 export const streetLamps=[
   [-2.15,10.03],[2.18,12.12],[-2.3,21.2],[2.15,26.2],[-10.1,11.85],[10.2,11.85],
   [-13.52,4.65],[-13.93,-2.5],[-13.44,-8.55],[-8.35,-12.23],[0,-13.04],
   [8.35,-12.23],[13.44,-8.55],[13.93,-2.5],[13.52,4.65],
-  [-22.4,8.24],[-25.4,3.62],[20.18,.38],[32.34,5.42],[2.45,-21.4]
+  [-22.4,8.24],[-25.4,3.62],[20.18,.38],[2.45,-21.4],...districtLamps
 ];
 export const gardenPlaces={
   west:{x:-18,z:-8.7,label:'자작나무 쉼터'},

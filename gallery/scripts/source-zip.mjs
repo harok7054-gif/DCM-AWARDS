@@ -3,7 +3,7 @@ import {dirname,extname,join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {crc32,deflateRawSync} from 'node:zlib';
 
-export const zipFilename='DCM_Awards_Park_v9.zip';
+export const zipFilename='DCM_Awards_Park_v9_1.zip';
 const originalMedia=new Set(['.webp','.woff','.png','.mp3']);
 const sourceTypes=new Set(['.md','.py','.js','.mjs','.sql','.json','.html','.txt','.svg']);
 const webTypes=new Set([...originalMedia,'.js','.html','.css','.json','.txt']);

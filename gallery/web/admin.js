@@ -1,14 +1,14 @@
-import {guestLabel} from './nicknames.js?rev=dcm9';
-import {makeVenueEditor} from './venue-editor.js?rev=dcm9';
-import {makeReadingEditor} from './reading-editor.js?rev=dcm9';
-import {makeAwardAdmin} from './award-admin.js?rev=dcm9';
-import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm9';
-import {cleanContent,maxTracks} from './content-model.js?rev=dcm9';
+import {guestLabel} from './nicknames.js?rev=dcm91';
+import {makeVenueEditor} from './venue-editor.js?rev=dcm91';
+import {makeReadingEditor} from './reading-editor.js?rev=dcm91';
+import {makeAwardAdmin} from './award-admin.js?rev=dcm91';
+import {availablePositions,exhibitPositions,exhibitPosition} from './placements.js?rev=dcm91';
+import {cleanContent,maxTracks} from './content-model.js?rev=dcm91';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 if(!$('#chat-policy')){
   const fresh=new URL(location.href);
-  if(fresh.searchParams.get('dcm_page')!=='dcm9'){
-    fresh.searchParams.set('dcm_page','dcm9');location.replace(fresh.href);
+  if(fresh.searchParams.get('dcm_page')!=='dcm91'){
+    fresh.searchParams.set('dcm_page','dcm91');location.replace(fresh.href);
   }
 } else {
 const status=msg=>{$('#operation').textContent=msg;};

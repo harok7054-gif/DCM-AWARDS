@@ -1,6 +1,6 @@
 # 버전별 소스와 운영 매뉴얼
 
-현재 전시는 **v9.0**입니다. [최신 소스](../../gallery/) · [13쪽 운영 매뉴얼](../DCM_Gallery_Operator_Guide_KO.pdf) · [v9.0 실행용 ZIP](../../downloads/DCM_Awards_Park_v9.zip)
+현재 전시는 **v9.1**입니다. [최신 소스](../../gallery/) · [13쪽 운영 매뉴얼](../DCM_Gallery_Operator_Guide_KO.pdf) · [v9.1 실행용 ZIP](../../downloads/DCM_Awards_Park_v9_1.zip)
 
 ## 전시 개발 기록
 
@@ -24,7 +24,8 @@
 | 14 | v8.1 | 벽 액자 표시, 오른쪽 전진 점프, 바닥 이동 중 자유시점, 접속자 표시 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/429c71708b89977eb9a42f68fee0a3634da168ed/gallery) |
 | 15 | v8.2 | 0.5–2.5배 카메라 줌, 채팅 중복 전송 수정, 둘레길 자작나무 이동 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/465b080442ea53ec83b31e201a20cc0a50686f49/gallery) |
 | 16 | v8.3 | 공원의 12분 하루, 움직이는 태양과 달, 별밤과 자동 야간 조명 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/337d2ce881b83d8878767ab9f41e9c6cfbaf0f89/gallery) |
-| 17 | v9.0 | 24분 하루, 창문 점프, 5분 발자국, 아바타와 닉네임, 전체 채팅 운영 | [코드와 README](../../gallery/) |
+| 17 | v9.0 | 24분 하루, 창문 점프, 5분 발자국, 아바타와 닉네임, 전체 채팅 운영 | [코드와 당시 README](https://github.com/harok7054-gif/DCM-AWARDS/tree/813de78a450552df1fb05fdff1ff2db44163abd0/gallery) |
+| 18 | v9.1 | 푸터 밑줄 링크, 3분 발자국, 격일 낮 눈발, 9지부 야간 조명 | [코드와 README](../../gallery/) |
 
 ## 이전 매뉴얼과 배포 파일
 
@@ -38,6 +39,7 @@
 | [v8.1 실행용 ZIP](../../downloads/DCM_Awards_Park_v8_1.zip) · [v8.1 운영 매뉴얼](DCM_Gallery_Operator_Guide_v8_1_KO.pdf) | 모바일 전진 점프와 이동 중 시선 조작을 개선한 판본 |
 | [v8.2 실행용 ZIP](../../downloads/DCM_Awards_Park_v8_2.zip) · [v8.2 운영 매뉴얼](DCM_Gallery_Operator_Guide_v8_2_KO.pdf) | 카메라 줌과 채팅, 둘레길 자작나무 배치를 개선한 판본 |
 | [v8.3 실행용 ZIP](../../downloads/DCM_Awards_Park_v8_3.zip) · [v8.3 운영 매뉴얼](DCM_Gallery_Operator_Guide_v8_3_KO.pdf) | 12분 공원 주기와 야간 조명을 도입한 판본 |
+| [v9.0 실행용 ZIP](../../downloads/DCM_Awards_Park_v9.zip) · [v9.0 운영 매뉴얼](DCM_Gallery_Operator_Guide_v9_KO.pdf) | 24분 주기, 창문 점프, 5분 발자국, 닉네임·채팅 운영을 도입한 판본 |
 | [v3 운영 매뉴얼](DCM_Gallery_Operator_Guide_v3_KO.pdf) | 4쪽. 작품 게시, 둘레길과 공원 운영, 백업·인수인계 |
 | [v4 운영 매뉴얼](DCM_Gallery_Operator_Guide_v4_KO.pdf) | 5쪽. 운영 로그인, 작품·배경음악 관리, 백업과 이전 |
 | [v5 운영 매뉴얼](DCM_Gallery_Operator_Guide_v5_KO.pdf) | 9쪽. 투표 회차, 투표권, 수상자 확정, 정원 및 행사 리허설 |

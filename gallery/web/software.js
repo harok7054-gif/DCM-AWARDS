@@ -1,8 +1,8 @@
 // A small triangle rasterizer for browsers without WebGL. Camera and geometry are shared
 // with the GPU path. Perspective-correct UVs and a depth buffer preserve room occlusion.
-import {sampleLightField} from './park-lights.js?rev=dcm9';
-import {dot,minus} from './world.js?rev=dcm9';
-import {inside, bounds, eastWindow} from './layout.js?rev=dcm9';
+import {sampleLightField} from './park-lights.js?rev=dcm91';
+import {dot,minus} from './world.js?rev=dcm91';
+import {inside, bounds, eastWindow} from './layout.js?rev=dcm91';
 const NEAR=.065;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function mipChain(image,c){

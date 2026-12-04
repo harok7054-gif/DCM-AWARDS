@@ -1,7 +1,7 @@
-import {starterNicknames,nicknamePool} from './nicknames.js?rev=dcm9';
-import {cleanVenueSettings,publicVenueSettings} from './venue-settings.js?rev=dcm9';
-import {gardenPlaces} from './layout.js?rev=dcm9';
-import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm9';
+import {starterNicknames,nicknamePool} from './nicknames.js?rev=dcm91';
+import {cleanVenueSettings,publicVenueSettings} from './venue-settings.js?rev=dcm91';
+import {gardenPlaces} from './layout.js?rev=dcm91';
+import {exhibitPositions,exhibitPosition} from './placements.js?rev=dcm91';
 export const mediaURL=/^\/api\/media\/[a-f0-9]{64}$/;
 export const audioURL=/^\/api\/audio\/[a-f0-9]{64}\.(mp3|ogg|wav)$/;
 export const maxTracks=24;

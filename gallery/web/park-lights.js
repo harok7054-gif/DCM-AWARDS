@@ -1,5 +1,5 @@
-import {bridge, floorY, gazebo, scalePlan, streetLamps} from './layout.js?rev=dcm9';
-import {uptStage} from './venue-layout.js?rev=dcm9';
+import {bridge, districtLamps, floorY, gazebo, scalePlan, streetLamps} from './layout.js?rev=dcm91';
+import {districtCourt, uptStage} from './venue-layout.js?rev=dcm91';
 
 const tau = Math.PI*2;
 const hex = s => [0,2,4].map(i => parseInt(s.slice(i,i+2),16)/255);
@@ -72,6 +72,11 @@ export function buildParkLights(faces,enabled) {
     sources.push({x,z,radius:5.15,power:.93});
   }
   for (const [x,z] of streetLamps) lamp(x,z);
+  // Aim the four perimeter lights inwards so the map and entrance sign stay legible.
+  for (const [x,z] of districtLamps) {
+    sources.push({x:districtCourt.x+(x-districtCourt.x)*.48,
+      z:districtCourt.z+(z-districtCourt.z)*.51,radius:8.5,power:.75});
+  }
 
   const cord=hex('5c5144'),socket=hex('655743');
   function wire(a,b,width,col) {

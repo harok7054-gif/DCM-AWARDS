@@ -1,4 +1,4 @@
-import {cleanNickname,randomNickname} from './nicknames.js?rev=dcm9';
+import {cleanNickname,randomNickname} from './nicknames.js?rev=dcm91';
 export function makeNicknameDialog(dialog,loadPool){
   const form=dialog.querySelector('form'),field=form.elements.nickname;
   const shuffle=dialog.querySelector('[data-random]'),error=dialog.querySelector('[role=status]');

@@ -1,9 +1,10 @@
-import {basis} from './world.js?rev=dcm9';
-import {inside} from './layout.js?rev=dcm9';
-import {softwareRenderer} from './software.js?rev=dcm9';
-import {createSky,daylightAt} from './daylight.js?rev=dcm9';
-import {fieldSize,fieldWidth} from './park-lights.js?rev=dcm9';
-import {isArtwork,prepareImage,uploadTexture} from './textures.js?rev=dcm9';
+import {basis} from './world.js?rev=dcm91';
+import {inside} from './layout.js?rev=dcm91';
+import {softwareRenderer} from './software.js?rev=dcm91';
+import {createSky,daylightAt,snowfallAt} from './daylight.js?rev=dcm91';
+import {appendSnowfall} from './snowfall.js?rev=dcm91';
+import {fieldSize,fieldWidth} from './park-lights.js?rev=dcm91';
+import {isArtwork,prepareImage,uploadTexture} from './textures.js?rev=dcm91';
 
 const viewUniforms=`
 uniform vec3 eye, rightDir, upDir, forwardDir;
@@ -237,14 +238,16 @@ export async function makeRenderer(canvas,world){
     canvas.addEventListener('webglcontextrestored',useGPU);
   }else useSoftware();
   let movingWidth=565;
-  return {canvas,get hardware(){return hardware;},draw(camera,people=[],moving=false,epochMs=Date.now()){
+  return {canvas,get hardware(){return hardware;},draw(camera,people=[],moving=false,epochMs=Date.now(),snowfall=snowfallAt(epochMs)){
     const box=canvas.getBoundingClientRect(),budget=compact.matches?Math.sqrt(760000/Math.max(1,box.width*box.height)):Infinity;
     const factor=hardware?Math.min(window.devicePixelRatio||1,1.65,budget):Math.min(1.25,(moving?movingWidth:820)/Math.max(box.width,box.height),window.devicePixelRatio||1);
     const w=Math.max(1,Math.round(box.width*factor)),h=Math.max(1,Math.round(box.height*factor));
     if(output.width!==w||output.height!==h){output.width=w;output.height=h;}
     const t=performance.now(),state=daylightAt(epochMs),frame=basis(camera);
     sky(frame,w,h,state,epochMs);
-    draw(output,camera,people,frame,state,world.lighting.enabled?state.lamps:0);
+    const dynamic=snowfall>0?people.slice():people;
+    if(snowfall>0)appendSnowfall(dynamic,frame,epochMs,snowfall,w/h,compact.matches||!hardware);
+    draw(output,camera,dynamic,frame,state,world.lighting.enabled?state.lamps:0);
     if(!hardware&&moving){const elapsed=performance.now()-t;
       if(elapsed>70&&movingWidth>410)movingWidth-=25;
       else if(elapsed<25&&movingWidth<575)movingWidth+=10;

@@ -33,7 +33,7 @@ assert.ok(Math.abs(Math.max(...mesh.flatMap(f=>f.pts.map(p=>p[1])))-1.52)<.02);
 const world=makeWorld([]),isSnow=snowSurface(world.faces);
 for(const [x,z] of [[0,0],[0,17],[-18,11],[15.69,-5.7],[15.6,1.88],[-30,4.5],[27.45,-3.15],[6,17.7],[0,25.46],[13.3,10.5]])assert.ok(!isSnow(x,z));
 assert.ok(isSnow(5,24));
-assert.equal(FOOTPRINT_LIFETIME_MS,300000);
+assert.equal(FOOTPRINT_LIFETIME_MS,180000);
 const now=Date.now(),snow=makeFootprints(world.faces);
 snow.travel(5,24,5.9,24,false,now);
 snow.travel(5,24,5,24,true,now);
@@ -43,7 +43,7 @@ for(let i=0;i<20;i++)snow.travel(5+i*.12,24,5+(i+1)*.12,24,true,now);
 const packet=snow.packet(now);
 assert.deepEqual(packet.steps.map(p=>p[3]),[1,-1,1,-1]);assert.equal(snow.packet(now).sequence,packet.sequence);
 const see=t=>{const faces=[];snow.draw(faces,{x:6,z:26,yaw:0},t,true);return faces.length;};
-assert.ok(see(now+299999)>0);assert.equal(see(now+300000),0);
+assert.ok(see(now+179999)>0);assert.equal(see(now+180000),0);
 
 const db=await openDatabase(),password=crypto.randomUUID(),origin='https://museum.test';
 const env={DB:db,GALLERY_ADMIN_AUTH:JSON.stringify(createAdminConfig('operator',password)),MEDIA:{head:async()=>null}};
@@ -104,7 +104,7 @@ try{
     await db.prepare('UPDATE gallery_visitors SET seen=? WHERE uid=?').bind(Date.now(),visitor.uid).run();
     assert.equal((await (await getSnow()).json()).steps.length,0);
   }finally{Date.now=clock;}
-  console.log('PASS window walking/jumping and occlusion, avatar height, terrain, alternating snow steps, sharing after departure and exact five-minute expiry');
+  console.log('PASS window walking/jumping and occlusion, avatar height, terrain, alternating snow steps, sharing after departure and exact three-minute expiry');
   console.log('PASS named and legacy guests, saved nickname pool, server chat pause/resume, stale settings, individual mute and slot reuse');
 }finally{db.close();}
 

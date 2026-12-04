@@ -1,21 +1,22 @@
-import {makeFootprints} from './footprints.js?rev=dcm9';
-import {makeNameplates,visibleHead} from './nameplates.js?rev=dcm9';
-import {guestLabel} from './nicknames.js?rev=dcm9';
-import {bindCameraZoom} from './camera-zoom.js?rev=dcm9';
-import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm9';
-import {createMinimap} from './minimap.js?rev=dcm9';
-import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm9';
-import {makeSpeechLayer} from './speech.js?rev=dcm9';
-import {makeWorld} from './world.js?rev=dcm9';
-import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm9';
-import {makeRenderer} from './renderer.js?rev=dcm9';
-import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm9';
-import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm9';
-import {displayed} from './peer-link.js?rev=dcm9';
-import {makeRoom} from './room.js?rev=dcm9';
-import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm9';
-import {districtAtUV,districts} from './district-map.js?rev=dcm9';
-import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm9';
+import {makeFootprints} from './footprints.js?rev=dcm91';
+import {snowfallAt} from './daylight.js?rev=dcm91';
+import {makeNameplates,visibleHead} from './nameplates.js?rev=dcm91';
+import {guestLabel} from './nicknames.js?rev=dcm91';
+import {bindCameraZoom} from './camera-zoom.js?rev=dcm91';
+import {bindJoystick,bindJumpButton} from './joystick.js?rev=dcm91';
+import {createMinimap} from './minimap.js?rev=dcm91';
+import {sceneTarget,drawDestination} from './wayfinding.js?rev=dcm91';
+import {makeSpeechLayer} from './speech.js?rev=dcm91';
+import {makeWorld} from './world.js?rev=dcm91';
+import {ballotBox,keeper,benchAt,arrivalSpot,canWalk,inside,viewpoints,architecturalClear,placeName,nearestSeat,seats,standingSpot,floorY,routeTo,gardenPlaces,supportY,groundSeatOrigin} from './layout.js?rev=dcm91';
+import {makeRenderer} from './renderer.js?rev=dcm91';
+import {avatarFaces,firstPersonWave} from './avatar.js?rev=dcm91';
+import {placeFeet,beginJump,advanceWalker,surfaceName} from './motion.js?rev=dcm91';
+import {displayed} from './peer-link.js?rev=dcm91';
+import {makeRoom} from './room.js?rev=dcm91';
+import {atConcert,courtPoint,courtUV,onDistrictCourt,uptStage} from './venue-layout.js?rev=dcm91';
+import {districtAtUV,districts} from './district-map.js?rev=dcm91';
+import {drawUptPerformance,uptPerformanceVisible} from './upt-stage.js?rev=dcm91';
 const limit=(v,a,b)=>Math.max(a,Math.min(b,v));
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const jumpDuration=850, waveDuration=1300;
@@ -200,7 +201,10 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
     const stageNearby=!document.hidden&&uptPerformanceVisible(uptStage,player);
     const stageTick=stageNearby&&!dialogOpen()&&!reducedMotion.matches&&t-lastPerformance>=(renderer.hardware?83:125);
     // Continue the sky at rest, without forcing an idle software renderer to run at 60 Hz.
-    const skyTick=t-lastDraw>=(renderer.hardware?150:420);
+    const worldTime=room.worldTime();
+    const snowfall=reducedMotion.matches?0:snowfallAt(worldTime);
+    const snowOutside=snowfall>0&&!inside(player.x,player.z);
+    const skyTick=t-lastDraw>=(snowOutside?(renderer.hardware?50:110):(renderer.hardware?150:420));
     if((dirty||animate||wasAnimated||stageTick||skyTick)&&!document.hidden&&t-lastDraw>(renderer.hardware?16:44)){
       const cam=camera(t),people=[];
       if(third&&!cam.close)people.push({id:'self',name:room.name(),x:player.x,z:player.z,yaw:bodyYaw,ground:seat?floorY(player.x,player.z):Math.min(supportY(player.x,player.z),feet.y),lift:seat?0:Math.max(0,feet.y-supportY(player.x,player.z)),walking,stride,sitting:!!seat,seatHeight:seat?.seat,wave:waveAge<waveDuration?Math.max(.001,waveAge/waveDuration):0,skinIndex:room.slot()-1});
@@ -212,11 +216,11 @@ export async function createTour(works,{garden,openGarden,openArt,openBallot,ope
       }
       names.draw(cam,canvas.clientWidth/Math.max(1,canvas.clientHeight),people);
       const geometry=avatarFaces(people,cam);drawDestination(geometry,destination,markerAge);
-      snow.draw(geometry,cam,room.worldTime(),renderer.hardware);
+      snow.draw(geometry,cam,worldTime,renderer.hardware);
       drawUptPerformance(geometry,uptStage,t,cam,reducedMotion.matches);
       if(stageNearby)lastPerformance=t;
       if((!third||cam.close)&&waveAge<waveDuration)firstPersonWave(geometry,cam,Math.max(0,waveAge/waveDuration),room.slot()-1);
-      renderer.draw(cam,geometry,animate,room.worldTime());lastDraw=t;dirty=false;hud();wasAnimated=animate;
+      renderer.draw(cam,geometry,animate,worldTime,snowfall);lastDraw=t;dirty=false;hud();wasAnimated=animate;
     }
     if(speech.active()&&!document.hidden){
       const cam=camera(t),positions=new Map(peers.map(p=>[p.uid,p]));

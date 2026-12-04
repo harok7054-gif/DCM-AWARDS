@@ -1,4 +1,4 @@
-import {branchLabels,maxBranchPosts,youtubeVideoId} from './venue-settings.js?rev=dcm9';
+import {branchLabels,maxBranchPosts,youtubeVideoId} from './venue-settings.js?rev=dcm91';
 
 export function makeVenueEditor({edition,changed,ask,newId,uploadAudio}){
   const el=id=>document.getElementById(id),region=el('branch-select'),source=el('concert-source');

@@ -24,6 +24,13 @@ function smooth(low, high, value) {
   const t = Math.max(0,Math.min(1,(value-low)/(high-low)));
   return t*t*(3-2*t);
 }
+// One light shower from 10:00 to 14:00 on alternate park days, on the shared clock.
+export function snowfallAt(epochMs) {
+  const day = Math.floor(epochMs/dayDuration);
+  if (day%2 !== 0) return 0;
+  const hour = 24*(epochMs-day*dayDuration)/dayDuration;
+  return smooth(10,10.5,hour)*(1-smooth(13.5,14,hour));
+}
 export function daylightAt(epochMs) {
   const cycle = ((epochMs % dayDuration) + dayDuration) % dayDuration / dayDuration;
   const hour = cycle*24;
